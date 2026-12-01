@@ -4,7 +4,7 @@ Attribute VB_Name = "modControlUnit"
 ' Owner: Adriana  |  Task: #8 (A8)
 '
 ' StepMicro = one micro-step (CLK pulse + control word + bus transfer).
-' RunProgram loops StepMicro until HLT or Pause (RunFlag=False).
+' RunProgram loops StepMicro until HLT, Pause, or an execution fault.
 ' Fetch F1-F6 via MMU/L1I (MemRead isInstr:=True). Execute covers
 ' every ISA opcode. Each step is logged on the Log sheet.
 ' =====================================================================
@@ -17,6 +17,8 @@ Public InstructionIndex As Long  ' 1-based index of current assembly instruction
 Private curOp As Integer
 Private curReg As Integer
 Private curOperand As Integer
+Private instructionAddress As Integer
+Private faultText As String
 Private logRow As Long
 Private lastDesc As String
 Private lastFaults As Long
@@ -41,17 +43,26 @@ Public Sub StepMicro()
     End If
     If MicroStep < 1 Then MicroStep = 1
 
+    On Error GoTo EH
     Clock = Clock + 1
     Bus.Clk = True
     ReleaseBuses
 
-    On Error GoTo EH
     If MicroStep <= 6 Then
-        If MicroStep = 1 Then InstructionIndex = InstructionIndex + 1
+        If MicroStep = 1 Then
+            instructionAddress = CPU.PC
+            InstructionIndex = InstructionIndex + 1
+        End If
         DoFetch MicroStep
         MicroStep = MicroStep + 1
         If MicroStep = 7 Then
             Decode CPU.IR, curOp, curReg, curOperand
+            If Not IsValidOpcode(curOp) Then
+                SetPC instructionAddress
+                StopOnFault "Invalid opcode 0x" & Right$("0" & Hex$(curOp), 2) _
+                    & " at 0x" & Right$("00" & Hex$(instructionAddress), 3)
+                Exit Sub
+            End If
         End If
     Else
         If DoExecute(MicroStep - 6) Then
@@ -67,15 +78,23 @@ Public Sub StepMicro()
     Bus.Clk = False
     Exit Sub
 EH:
-    Bus.Clk = False
-    RunFlag = False
     Debug.Print "StepMicro ERROR: " & Err.Number & " " & Err.Description
+    StopOnFault Err.Description
+End Sub
+
+Private Sub StopOnFault(ByVal description As String)
+    CPU.Halted = True
+    RunFlag = False
+    Bus.Clk = False
+    faultText = description
+    ReleaseBuses
     On Error Resume Next
+    LogStep 0, description
     RefreshAll
 End Sub
 
 Public Sub RunProgram()
-    RunFlag = True
+    RunFlag = Not CPU.Halted
     Do While RunFlag And Not CPU.Halted
         StepMicro
         UI_Wait
@@ -89,6 +108,8 @@ Public Sub ResetControlUnit()
     curOp = 0
     curReg = 0
     curOperand = 0
+    instructionAddress = 0
+    faultText = ""
     lastDesc = ""
     logRow = 1
     InstructionIndex = 0
@@ -100,7 +121,9 @@ End Sub
 ' =====================================================================
 Public Function CurrentMicroText() As String
     Dim n As Integer
-    If MicroStep >= 1 And MicroStep <= 6 Then
+    If Len(faultText) > 0 Then
+        CurrentMicroText = "FAULT - " & faultText
+    ElseIf MicroStep >= 1 And MicroStep <= 6 Then
         n = MicroStep
         Select Case n
             Case 1, 4: CurrentMicroText = "F" & n & "  PC -> MAR"
@@ -327,8 +350,7 @@ Private Function DoExecute(ByVal t As Integer) As Boolean
             DoExecute = True
 
         Case Else
-            Emit 0, "??? opcode " & curOp
-            DoExecute = True
+            Err.Raise vbObjectError + 521, "modControlUnit", "No execution path for opcode 0x" & Hex$(curOp)
     End Select
 End Function
 
@@ -492,7 +514,7 @@ Private Function BusShown(ByVal v As Integer) As String
 End Function
 
 Private Function StepStatus() As String
-    If Stats.PageFaults > lastFaults Then
+    If Len(faultText) > 0 Or Stats.PageFaults > lastFaults Then
         StepStatus = "FAULT"
     ElseIf CPU.Halted Then
         StepStatus = "HALT"
@@ -673,8 +695,10 @@ Public Function Test_ControlUnit() As Long
     Dim i As Integer
     Dim prevScreen As Boolean
     Dim prevEvents As Boolean
+    Dim prevDelay As Long
     prevScreen = Application.ScreenUpdating
     prevEvents = Application.EnableEvents
+    prevDelay = AnimDelay
     Application.ScreenUpdating = False
     Application.EnableEvents = False
     AnimDelay = 0
@@ -752,6 +776,7 @@ Public Function Test_ControlUnit() As Long
     fails = fails + CuCheck("log title shows HALT", InStr(CStr(ThisWorkbook.Worksheets(SH_LOG).Range("A1").Value), "HALT") > 0)
     fails = fails + CuCheck("log header is CLK", CStr(ThisWorkbook.Worksheets(SH_LOG).Range("A3").Value) = "CLK")
     fails = fails + CuCheck("log row is boxed", ThisWorkbook.Worksheets(SH_LOG).Range("A4").Borders(xlEdgeLeft).LineStyle = xlContinuous)
+    fails = fails + TestExecutionFaults()
 
     GoTo Done
 Clean:
@@ -760,8 +785,47 @@ Clean:
 Done:
     Application.ScreenUpdating = prevScreen
     Application.EnableEvents = prevEvents
+    AnimDelay = prevDelay
     Debug.Print IIf(fails = 0, "Test_ControlUnit: ALL OK", "Test_ControlUnit: " & fails & " FAIL(S)")
     Test_ControlUnit = fails
+End Function
+
+Private Function TestExecutionFaults() As Long
+    Dim fails As Long
+    Dim banner As Shape
+    Set banner = ThisWorkbook.Worksheets(SH_SIM).Shapes("lbl_Clock")
+
+    BtnReset
+    ' 0x17 is reserved. AX would change if decode skipped it.
+    PokeInstr &H24, &HB800&
+    PokeInstr &H26, Encode(OP_MOV_RI, R_AX, 42)
+    PokeInstr &H28, Encode(OP_HLT, 0, 0)
+    SetPC &H24
+    BtnRun
+    fails = fails + CuCheck("invalid opcode halts at decode", CPU.Halted And Not RunFlag _
+        And Not Bus.Clk And CPU.PC = &H24 And GetReg(R_AX) = 0)
+    fails = fails + CuCheck("banner identifies bad opcode and address", _
+        InStr(1, banner.TextFrame2.TextRange.Text, "Invalid opcode 0x17 at 0x024") > 0)
+    BtnRun
+    fails = fails + CuCheck("Run stays stopped until Reset", Not RunFlag And Clock = 6)
+
+    BtnReset
+    StepMicro
+    ' Inject an invalid MAR before F2, bypassing the normal 9-bit setter.
+    CPU.MAR = VADDR_MAX + 1
+    BtnRun
+    fails = fails + CuCheck("out-of-range read stops Run", CPU.Halted And Not RunFlag And Not Bus.Clk)
+    fails = fails + CuCheck("banner keeps the rejected virtual address", _
+        InStr(1, banner.TextFrame2.TextRange.Text, "fuera de rango (0-511): 512") > 0)
+
+    BtnReset
+    fails = fails + CuCheck("Reset clears the execution fault", Not CPU.Halted _
+        And InStr(1, banner.TextFrame2.TextRange.Text, "FAULT - ") = 0)
+    PokeInstr 0, Encode(OP_MOV_RI, R_AX, 7)
+    PokeInstr 2, Encode(OP_HLT, 0, 0)
+    BtnRun
+    fails = fails + CuCheck("valid program runs after Reset", CPU.Halted And GetReg(R_AX) = 7)
+    TestExecutionFaults = fails
 End Function
 
 ' Write a 16-bit instruction into VMem at virtual byte address.
