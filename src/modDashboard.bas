@@ -500,7 +500,7 @@ Private Function StatusText() As String
     On Error GoTo 0
     StatusText = PhaseWord() & "   " & detail & "    CLK " & Clock
     sourceText = CurrentSourceText()
-    If Len(sourceText) > 0 Then StatusText = sourceText & vbLf & StatusText
+    If Len(sourceText) > 0 Then StatusText = sourceText & "    |    " & StatusText
 End Function
 
 Private Function PhaseWord() As String

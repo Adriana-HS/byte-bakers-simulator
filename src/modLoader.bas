@@ -326,7 +326,7 @@ Public Function Test_SourceTrace() As Long
     fails = fails + LdCheck("JNZ branches back to byte address 2", CPU.PC = 2 And GetReg(R_AX) = 1)
     BtnStep
     fails = fails + LdCheck("banner returns to the target source when fetch starts", _
-        InStr(1, banner.TextFrame2.TextRange.Text, "[Line 6] DEC AX") = 1)
+        InStr(1, banner.TextFrame2.TextRange.Text, "[Line 6] DEC AX    |    FETCH") = 1)
 
     jumpClock = Clock
     ws.Cells(ED_ROW + 5, 2).Value = "NOPE AX"
