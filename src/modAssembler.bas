@@ -16,16 +16,21 @@ Private Labels As Object                ' Scripting.Dictionary
 ' ---------------------------------------------------------------------
 ' Assemble - lines() of source text -> byte array (Integer 0..255 each).
 ' On failure still returns whatever was encoded; check AsmErrors.Count.
+' On success, the optional map holds the editor line and ASM text at each
+' instruction's starting byte address.
 ' ---------------------------------------------------------------------
-Public Function Assemble(lines As Variant) As Variant
+Public Function Assemble(lines As Variant, Optional ByRef sourceMap As Variant) As Variant
     Dim i As Long
     Dim addr As Integer
     Dim out() As Integer
     Dim n As Long
     Dim code As String
     Dim word As Long
-    Dim emptyArr() As Integer
+    Dim entries() As Variant
+    Dim mapRequested As Boolean
 
+    mapRequested = Not IsMissing(sourceMap)
+    If mapRequested Then sourceMap = Empty
     Set AsmErrors = New Collection
     Set Labels = CreateObject("Scripting.Dictionary")
     AsmStatusText = ""
@@ -38,14 +43,13 @@ Public Function Assemble(lines As Variant) As Variant
     Next i
 
     If addr = 0 Then
-        ReDim emptyArr(0 To -1)
-        Assemble = emptyArr
         AsmStatusText = "Nothing to assemble"
         PaintAsmStatus False
         Exit Function
     End If
 
     ReDim out(0 To addr - 1)
+    If mapRequested Then ReDim entries(0 To addr - 1, 0 To 1)
     n = 0
     For i = LBound(lines) To UBound(lines)
         code = StripLabel(CleanLine(CStr(lines(i))), False, 0)
@@ -53,12 +57,17 @@ Public Function Assemble(lines As Variant) As Variant
             word = EncodeLine(code, i + 1)
             out(n) = CInt((word \ 256) And &HFF&)
             out(n + 1) = CInt(word And &HFF&)
+            If mapRequested Then
+                entries(n, 0) = i - LBound(lines) + 1
+                entries(n, 1) = code
+            End If
             n = n + 2
         End If
     Next i
 
     Assemble = out
     If AsmErrors.Count = 0 Then
+        If mapRequested Then sourceMap = entries
         AsmStatusText = "OK - " & CStr(n) & " bytes"
         PaintAsmStatus True
     Else
