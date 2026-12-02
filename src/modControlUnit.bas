@@ -12,7 +12,7 @@ Option Explicit
 
 Public MicroStep As Integer      ' 1..6 fetch, 7.. execute phase index+6
 Public RunFlag As Boolean
-Public InstructionIndex As Long  ' 1-based index of current assembly instruction
+Public InstructionIndex As Long  ' Dynamic instruction count, including repeated execution.
 
 Private curOp As Integer
 Private curReg As Integer
@@ -119,6 +119,10 @@ End Sub
 ' =====================================================================
 ' Emit - validate control word, publish on Bus, log + soft CW paint
 ' =====================================================================
+Public Function CurrentSourceText() As String
+    If InstructionIndex > 0 Then CurrentSourceText = LoadedSourceText(instructionAddress)
+End Function
+
 Public Function CurrentMicroText() As String
     Dim n As Integer
     If Len(faultText) > 0 Then
