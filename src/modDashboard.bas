@@ -507,15 +507,7 @@ Private Function StatusText() As String
 End Function
 
 Private Function PhaseWord() As String
-    If MicroStep >= 1 And MicroStep <= 6 Then
-        PhaseWord = "FETCH"
-    ElseIf MicroStep = 7 Then
-        PhaseWord = "DECODE"
-    ElseIf MicroStep > 7 Then
-        PhaseWord = "EXECUTE"
-    Else
-        PhaseWord = "IDLE"
-    End If
+    PhaseWord = CurrentPhaseText()
 End Function
 
 ' =====================================================================
