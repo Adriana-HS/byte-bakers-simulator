@@ -18,6 +18,7 @@ Private Const STORE_VERSION As String = "BB-PROGRAMS-1"
 Private Const PICKER_COL As Long = STORE_COL + ED_ROWS + 1
 Private Const EXAMPLE_PREFIX As String = "Example - "
 Private Const SAVED_PREFIX As String = "Saved - "
+Private loadedSourceMap As Variant
 
 Public Sub BuildProgramsSheet()
     Dim ws As Worksheet
@@ -229,6 +230,7 @@ End Sub
 Public Sub LoadEditor()
     Dim lines As Variant
     Dim raw As Variant
+    Dim sourceMap As Variant
     Dim bytes() As Integer
     Dim i As Long
     Dim n As Long
@@ -237,7 +239,7 @@ Public Sub LoadEditor()
     ClearMarks ws
     lines = EditorLines(ws)
     On Error GoTo Failed
-    raw = Assemble(lines)
+    raw = Assemble(lines, sourceMap)
     On Error GoTo 0
     If Not AsmErrors Is Nothing Then
         If AsmErrors.Count > 0 Then
@@ -263,6 +265,7 @@ Public Sub LoadEditor()
     ResetControlUnit
     ClearLogSheet
     DemandPaging
+    loadedSourceMap = sourceMap
     RefreshAll
     ThisWorkbook.Worksheets(SH_SIM).Activate
     Exit Sub
@@ -285,6 +288,13 @@ Private Sub ShowAssemblyProblem(ByVal ws As Worksheet, ByVal errorNumber As Long
         .Borders(xlEdgeLeft).Color = CLR_MISS
     End With
 End Sub
+
+Public Function LoadedSourceText(ByVal address As Integer) As String
+    If Not IsArray(loadedSourceMap) Then Exit Function
+    If address < 0 Or address > UBound(loadedSourceMap, 1) Then Exit Function
+    If IsEmpty(loadedSourceMap(address, 0)) Then Exit Function
+    LoadedSourceText = "[Line " & loadedSourceMap(address, 0) & "] " & loadedSourceMap(address, 1)
+End Function
 
 Public Sub SaveProgram(ByVal nm As String)
     Dim ws As Worksheet
@@ -572,6 +582,82 @@ Public Function Test_Loader() As Long
 
     Debug.Print IIf(fails = 0, "Test_Loader: ALL OK", "Test_Loader: " & fails & " FAIL(S)")
     Test_Loader = fails
+End Function
+
+' Exercise the real Programs and Simulator entry points in a disposable copy.
+Public Function Test_SourceTrace() As Long
+    Dim ws As Worksheet
+    Dim banner As Shape
+    Dim fails As Long
+    Dim previousDelay As Long
+    Dim previousEvents As Boolean
+    Dim stepSource As String
+    Dim jumpClock As Long
+
+    previousDelay = AnimDelay
+    previousEvents = Application.EnableEvents
+    On Error GoTo Failed
+    AnimDelay = 0
+    Application.EnableEvents = False
+    Set ws = ProgSheet()
+    Set banner = ThisWorkbook.Worksheets(SH_SIM).Shapes("lbl_Clock")
+    ClearEditor ws
+    ws.Cells(ED_ROW, 2).Value = "; Loop trace"
+    ws.Cells(ED_ROW + 1, 2).Value = "MOV AX, 2"
+    ws.Cells(ED_ROW + 3, 2).Value = "loop:"
+    ws.Cells(ED_ROW + 4, 2).Value = "; Jump target"
+    ws.Cells(ED_ROW + 5, 2).Value = "DEC AX"
+    ws.Cells(ED_ROW + 6, 2).Value = "JNZ loop"
+    ws.Cells(ED_ROW + 7, 2).Value = "HLT"
+    BtnLoad
+
+    fails = fails + LdCheck("map skips blank, comment, and label-only rows", _
+        LoadedSourceText(0) = "[Line 2] MOV AX, 2" And LoadedSourceText(2) = "[Line 6] DEC AX" _
+        And Len(LoadedSourceText(1)) = 0)
+    Do Until InstructionIndex = 3 And MicroStep = 7
+        If CPU.Halted Or Clock >= 40 Then Err.Raise 5, , "JNZ was not reached"
+        BtnStep
+    Loop
+    fails = fails + LdCheck("banner identifies the jump source", _
+        InStr(1, banner.TextFrame2.TextRange.Text, "[Line 7] JNZ loop") = 1)
+    BtnStep
+    fails = fails + LdCheck("JNZ branches back to byte address 2", CPU.PC = 2 And GetReg(R_AX) = 1)
+    BtnStep
+    fails = fails + LdCheck("banner returns to the target source when fetch starts", _
+        InStr(1, banner.TextFrame2.TextRange.Text, "[Line 6] DEC AX    |    FETCH") = 1)
+
+    jumpClock = Clock
+    ws.Cells(ED_ROW + 5, 2).Value = "NOPE AX"
+    BtnLoad
+    fails = fails + LdCheck("invalid load keeps the active trace and running program", _
+        AsmErrors.Count > 0 And CurrentSourceText() = "[Line 6] DEC AX" And Clock = jumpClock)
+    ClearEditor ws
+    BtnLoad
+    fails = fails + LdCheck("empty load keeps the active trace", _
+        CurrentSourceText() = "[Line 6] DEC AX" And Clock = jumpClock)
+
+    BtnReset
+    SetPC 6
+    BtnStep
+    stepSource = CurrentSourceText()
+    BtnRun
+    fails = fails + LdCheck("Step and Run show the same source for PC 6", _
+        stepSource = "[Line 8] HLT" And CurrentSourceText() = stepSource _
+        And CPU.Halted And InStr(1, banner.TextFrame2.TextRange.Text, stepSource) = 1)
+
+    ws.Cells(ED_ROW + 2, 2).Value = "done: HLT"
+    BtnLoad
+    BtnStep
+    fails = fails + LdCheck("a valid reload replaces the map and removes the old addresses", _
+        CurrentSourceText() = "[Line 3] HLT" And Len(LoadedSourceText(6)) = 0)
+    GoTo Done
+Failed:
+    fails = fails + LdCheck("source trace runs without an error (" & Err.Description & ")", False)
+Done:
+    Application.EnableEvents = previousEvents
+    AnimDelay = previousDelay
+    Debug.Print IIf(fails = 0, "Test_SourceTrace: ALL OK", "Test_SourceTrace: " & fails & " FAIL(S)")
+    Test_SourceTrace = fails
 End Function
 
 ' Read a catalog .asm next to the workbook (excel\..\programs) and assemble it.

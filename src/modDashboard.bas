@@ -490,7 +490,7 @@ End Sub
 
 Private Function StatusText() As String
     Dim detail As String
-    Dim linePfx As String
+    Dim sourceText As String
     On Error Resume Next
     detail = CurrentMicroText()
     If Err.Number <> 0 Or Len(detail) = 0 Then
@@ -498,24 +498,13 @@ Private Function StatusText() As String
         detail = "idle"
     End If
     On Error GoTo 0
-    If InstructionIndex > 0 Then
-        linePfx = "[Line " & InstructionIndex & "] "
-    Else
-        linePfx = ""
-    End If
-    StatusText = linePfx & PhaseWord() & "   " & detail & "    CLK " & Clock
+    StatusText = PhaseWord() & "   " & detail & "    CLK " & Clock
+    sourceText = CurrentSourceText()
+    If Len(sourceText) > 0 Then StatusText = sourceText & "    |    " & StatusText
 End Function
 
 Private Function PhaseWord() As String
-    If MicroStep >= 1 And MicroStep <= 6 Then
-        PhaseWord = "FETCH"
-    ElseIf MicroStep = 7 Then
-        PhaseWord = "DECODE"
-    ElseIf MicroStep > 7 Then
-        PhaseWord = "EXECUTE"
-    Else
-        PhaseWord = "IDLE"
-    End If
+    PhaseWord = CurrentPhaseText()
 End Function
 
 ' =====================================================================
