@@ -1,18 +1,14 @@
-; Program 3: scattered accesses to force Page Faults and cache misses
-; Code in page 0; data in 8 different pages (1, 3, 5, 7, 9, 11, 13, 14).
-; 9 pages in use > 7 available frames -> replacement on every loop.
-; Expected (simulated): FIFO approx 28 Page Faults, LRU approx 25.
-; To be confirmed in the real simulator once the Clock advances.
-        MOV  CX, 3            ; page 0 (code): 3 loops
-again:  LOAD AX, [0x020]      ; page 0 (code) + data page 1
-        LOAD BX, [0x060]      ; page 0 (code) + data page 3
-        ADD  AX, BX           ; page 0 (code), no memory access
-        STORE [0x0A0], AX     ; page 0 (code) + data page 5 (dirty -> written back to swap on eviction)
-        LOAD DX, [0x0E0]      ; page 0 (code) + data page 7
-        STORE [0x120], DX     ; page 0 (code) + data page 9 (dirty)
-        LOAD BX, [0x160]      ; page 0 (code) + data page 11
-        STORE [0x1A0], BX     ; page 0 (code) + data page 13 (dirty)
-        LOAD AX, [0x1C0]      ; page 0 (code) + data page 14
-        DEC  CX               ; page 0 (code), no memory access
-        JNZ  again            ; page 0 (code): jump back while CX is not 0
-        HLT                   ; page 0 (code): stop
+; Program 3: follow one nonzero byte through RAM, swap and back.
+; Select FIFO on Memory before running. Use Step for the write, eviction and reload.
+; Code fits in page 0. Page 5, offset 05h, starts with 00h in swap.
+        MOV   AX, 0x2B      ; prepare the value to track
+        STORE [0x0A5], AX   ; P5 offset 05h: RAM = 2Bh, Dirty = 1, swap still 00h
+        LOAD  BX, [0x020]   ; P1
+        LOAD  BX, [0x040]   ; P2
+        LOAD  BX, [0x060]   ; P3
+        LOAD  BX, [0x080]   ; P4
+        LOAD  BX, [0x0C0]   ; P6
+        LOAD  BX, [0x0E0]   ; P7: memory pressure can evict the code page
+        LOAD  BX, [0x100]   ; P8: ensure P5 is evicted and swap contains 2Bh
+        LOAD  DX, [0x0A5]   ; fault on P5: reload 2Bh at offset 05h and copy it to DX
+        HLT                 ; DX = 2Bh

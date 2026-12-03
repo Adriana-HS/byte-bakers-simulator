@@ -111,8 +111,8 @@ Public Function Translate(ByVal vaddr As Integer, ByVal isWrite As Boolean) As I
     End If
     vpn = vaddr \ PAGE_SIZE
     offset = vaddr Mod PAGE_SIZE
-    ShowTranslation vpn, offset                      ' shows the live translation (K10)
     If Not PageTable(vpn).Present Then
+        ShowTranslation vpn, offset                  ' show the fault during service
         HandlePageFault vpn                          ' K5: loads the page
         If Not PageTable(vpn).Present Then
             Err.Raise vbObjectError + 532, "MMU", "La pagina " & vpn & " sigue ausente despues de HandlePageFault"
@@ -126,6 +126,7 @@ Public Function Translate(ByVal vaddr As Integer, ByVal isWrite As Boolean) As I
     End With
     RefreshPageTableRow vpn
     CPU.paddr = paddr
+    ShowTranslation vpn, offset                      ' publish the resolved PFN after service
     Translate = paddr
 End Function
 
