@@ -8,15 +8,32 @@ Option Explicit
 ' =====================================================================
 
 Public Function MemRead(ByVal vaddr As Integer, ByVal isInstr As Boolean) As Integer
-    Dim paddr As Integer
+    Dim paddr As Integer, l1Hits As Long, l2Hits As Long
+    Dim source As String, operation As String
+
     paddr = Translate(vaddr, False)
+    operation = IIf(isInstr, "FETCH", "READ")
     If vaddr \ PAGE_SIZE = IO_VPAGE Then
-        MemRead = RAM(paddr)                 ' I/O: no cache
-    ElseIf isInstr Then
-        MemRead = CacheReadL1I(paddr)        ' fetch
+        MemRead = RAM(paddr)
+        source = "I/O"
     Else
-        MemRead = CacheReadL1D(paddr)        ' LOAD
+        l1Hits = Stats.L1IHit + Stats.L1DHit
+        l2Hits = Stats.L2Hit
+        If isInstr Then
+            MemRead = CacheReadL1I(paddr)
+        Else
+            MemRead = CacheReadL1D(paddr)
+        End If
+
+        If Stats.L1IHit + Stats.L1DHit > l1Hits Then
+            source = IIf(isInstr, "L1I", "L1D")
+        ElseIf Stats.L2Hit > l2Hits Then
+            source = "L2"
+        Else
+            source = "RAM"
+        End If
     End If
+    RecordSimulatorMemoryAccess vaddr, paddr, MemRead, operation, source
 End Function
 
 Public Sub MemWrite(ByVal vaddr As Integer, ByVal value As Integer)
@@ -25,8 +42,10 @@ Public Sub MemWrite(ByVal vaddr As Integer, ByVal value As Integer)
     paddr = Translate(vaddr, True)
     If vaddr \ PAGE_SIZE = IO_VPAGE Then
         RAM(paddr) = b                       ' I/O: no cache
+        RecordSimulatorMemoryAccess vaddr, paddr, b, "WRITE", "I/O"
     Else
         CacheWriteL1D paddr, b               ' write-through
+        RecordSimulatorMemoryAccess vaddr, paddr, b, "WRITE", "RAM"
     End If
 End Sub
 
