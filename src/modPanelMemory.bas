@@ -487,10 +487,24 @@ End Function
 ' the edit is saved to swap if the page is evicted), invalidates the cache
 ' lines of that frame and refreshes the panel. A value that is not 1-2 hex
 ' digits is rejected and the cell gets the real RAM value back.
+Public Function TryEditRamByte(ByVal addr As Integer, ByVal inputValue As Variant) As Boolean
+    Dim text As String, pfn As Integer, owner As Integer
+    If IsError(inputValue) Or IsNull(inputValue) Then Exit Function
+    text = Trim$(CStr(inputValue))
+    If Not IsHexByte(text) Then Exit Function
+
+    pfn = addr \ PAGE_SIZE
+    RAM(addr) = CInt(CLng("&H" & text))
+    InvalidateFrame pfn
+    owner = FrameOwner(pfn)
+    If owner >= 0 Then PageTable(owner).Dirty = True
+    TryEditRamByte = True
+End Function
+
 Public Sub OnMemoryCellEdit(ByVal Target As Range)
     Dim ws As Worksheet, hit As Range, cel As Range
-    Dim pfn As Integer, idx As Integer, addr As Integer, owner As Integer
-    Dim txt As String, oldEv As Boolean, changed As Boolean
+    Dim pfn As Integer, idx As Integer, addr As Integer
+    Dim oldEv As Boolean, changed As Boolean
     Set ws = ThisWorkbook.Worksheets(SH_MEM)
     If editSel = 0 Then Exit Sub
     Set hit = Intersect(Target, ws.Range(EDIT_RANGE))
@@ -504,20 +518,11 @@ Public Sub OnMemoryCellEdit(ByVal Target As Range)
     For Each cel In hit.Cells
         idx = (cel.row - EDIT_FIRST_ROW) * EDIT_COLS + (cel.Column - 1)
         addr = pfn * PAGE_SIZE + idx
-        txt = Trim$(CStr(cel.value))
-        If IsHexByte(txt) Then
-            RAM(addr) = CInt(CLng("&H" & txt))
-            InvalidateFrame pfn
-            owner = FrameOwner(pfn)
-            If owner >= 0 Then
-                PageTable(owner).Dirty = True
-            End If
+        If TryEditRamByte(addr, cel.Value2) Then
             lastEditPfn = pfn
             lastEditIdx = idx
             lastEditOn = True
             changed = True
-        Else
-            Debug.Print "OnMemoryCellEdit: '" & txt & "' is not a hex byte, value restored"
         End If
         cel.value = Right$("0" & Hex$(RAM(addr) And BYTE_MAX), 2)
     Next cel
@@ -541,6 +546,7 @@ End Sub
 Public Sub RefreshMemoryPanel()
     Dim ws As Worksheet, i As Integer, k As Integer
     Dim owner As Integer, base As Integer, preview As String
+    RefreshSimulatorMemory
     Set ws = ThisWorkbook.Worksheets(SH_MEM)
 
     ' If the panel was never drawn, draw it first
@@ -1284,80 +1290,55 @@ End Sub
 ' sheet module. Safe to run twice. Needs Trust access to the VBA project
 ' object model. Uses the sheet CodeName, not a fixed SheetN name.
 Public Sub InstallMemoryHandlers()
-    Dim ws As Worksheet
-    Dim comp As Object
-    Dim cm As Object
-    Dim src As String
-    Dim added As Integer
-    On Error GoTo EH
-
-    Set ws = Nothing
-    On Error Resume Next
-    Set ws = ThisWorkbook.Worksheets(SH_MEM)
-    On Error GoTo EH
-    If ws Is Nothing Then
-        MsgBox "The Memory sheet (" & SH_MEM & ") was not found.", vbExclamation, "Byte Bakers"
-        Exit Sub
-    End If
-
-    Set comp = ThisWorkbook.VBProject.VBComponents(ws.CodeName)
-    Set cm = comp.CodeModule
-    src = ModuleSource(cm)
-    If Not HandlerPresent(src, "Worksheet_SelectionChange") Then
-        cm.AddFromString SelectionHandlerText()
-        added = added + 1
-    ElseIf InStr(1, src, "OnPageTableClick", vbTextCompare) = 0 Then
-        MsgBox "Worksheet_SelectionChange already exists on the Memory sheet but does not call OnPageTableClick. No second handler was added.", vbExclamation, "Byte Bakers"
-        Exit Sub
-    End If
-
-    src = ModuleSource(cm)
-    If Not HandlerPresent(src, "Worksheet_Change") Then
-        cm.AddFromString ChangeHandlerText()
-        added = added + 1
-    ElseIf InStr(1, src, "OnMemoryCellEdit", vbTextCompare) = 0 Then
-        MsgBox "Worksheet_Change already exists on the Memory sheet but does not call OnMemoryCellEdit. No second handler was added.", vbExclamation, "Byte Bakers"
-        Exit Sub
-    End If
-
-    If added = 0 Then
-        MsgBox "Memory handlers were already installed.", vbInformation, "Byte Bakers"
-    Else
-        MsgBox "Memory handlers installed (" & added & "). Save the workbook (Ctrl+S).", vbInformation, "Byte Bakers"
-    End If
+    Dim added As Long
+    On Error GoTo Failed
+    added = InstallMemoryEvents()
+    MsgBox added & " memory events added. Save the working copy.", vbInformation, "Byte Bakers"
     Exit Sub
-EH:
-    If Err.Number = 1004 Then
-        MsgBox "Excel blocked access to the VBA project." & vbCrLf & vbCrLf & _
-            "Turn on: File > Options > Trust Center > Trust Center Settings > Macro Settings > Trust access to the VBA project object model.", _
-            vbExclamation, "Byte Bakers"
-    Else
-        MsgBox "InstallMemoryHandlers: " & Err.description, vbCritical, "Byte Bakers"
-    End If
+
+Failed:
+    MsgBox "InstallMemoryHandlers: " & Err.Description, vbExclamation, "Byte Bakers"
 End Sub
 
-Private Function ModuleSource(ByVal cm As Object) As String
-    If cm.CountOfLines = 0 Then
-        ModuleSource = ""
-    Else
-        ModuleSource = cm.lines(1, cm.CountOfLines)
+Public Function InstallMemoryEvents() As Long
+    Dim project As Object, memoryCode As Object, simulatorCode As Object, bookCode As Object
+    Set project = ThisWorkbook.VBProject
+    Set memoryCode = project.VBComponents(ThisWorkbook.Worksheets(SH_MEM).CodeName).CodeModule
+    Set simulatorCode = project.VBComponents(ThisWorkbook.Worksheets(SH_SIM).CodeName).CodeModule
+    Set bookCode = project.VBComponents(ThisWorkbook.CodeName).CodeModule
+
+    InstallMemoryEvents = InstallMemoryEvents + EnsureMemoryEvent(memoryCode, "Worksheet_SelectionChange", _
+        "ByVal Target As Range", "OnPageTableClick Target")
+    InstallMemoryEvents = InstallMemoryEvents + EnsureMemoryEvent(memoryCode, "Worksheet_Change", _
+        "ByVal Target As Range", "OnMemoryCellEdit Target")
+    InstallMemoryEvents = InstallMemoryEvents + EnsureMemoryEvent(simulatorCode, "Worksheet_SelectionChange", _
+        "ByVal Target As Range", "OnSimulatorMemorySelection Target")
+    InstallMemoryEvents = InstallMemoryEvents + EnsureMemoryEvent(simulatorCode, "Worksheet_Change", _
+        "ByVal Target As Range", "OnSimulatorMemoryEdit Target")
+    InstallMemoryEvents = InstallMemoryEvents + EnsureMemoryEvent(bookCode, "Workbook_Open", _
+        "", "OpenSimulatorMemory")
+
+    OpenSimulatorMemory
+End Function
+
+Private Function EnsureMemoryEvent(ByVal cm As Object, ByVal eventName As String, _
+        ByVal parameters As String, ByVal callback As String) As Long
+    Dim first As Long, size As Long
+    On Error Resume Next
+    first = cm.ProcStartLine(eventName, 0)
+    On Error GoTo 0
+
+    If first > 0 Then
+        size = cm.ProcCountLines(eventName, 0)
+        If InStr(1, cm.Lines(first, size), callback, vbTextCompare) > 0 Then Exit Function
+        Err.Raise vbObjectError + 565, "InstallMemoryEvents", "Connect " & callback & _
+            " in the existing " & eventName & " procedure."
     End If
-End Function
 
-Private Function HandlerPresent(ByVal src As String, ByVal subName As String) As Boolean
-    HandlerPresent = (InStr(1, src, "Sub " & subName, vbTextCompare) > 0)
-End Function
-
-Private Function SelectionHandlerText() As String
-    SelectionHandlerText = "Private Sub Worksheet_SelectionChange(ByVal Target As Range)" & vbCrLf & _
-        "    OnPageTableClick Target" & vbCrLf & _
-        "End Sub" & vbCrLf
-End Function
-
-Private Function ChangeHandlerText() As String
-    ChangeHandlerText = "Private Sub Worksheet_Change(ByVal Target As Range)" & vbCrLf & _
-        "    OnMemoryCellEdit Target" & vbCrLf & _
-        "End Sub" & vbCrLf
+    cm.InsertLines cm.CountOfLines + 1, _
+        vbCrLf & "Private Sub " & eventName & "(" & parameters & ")" & vbCrLf & _
+        "    " & callback & vbCrLf & "End Sub"
+    EnsureMemoryEvent = 1
 End Function
 
 ' Checks the page-table style and the coral edited byte, then restores
