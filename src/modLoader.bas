@@ -820,7 +820,7 @@ Private Function CatalogBlurb(ByVal index As Integer) As String
     Select Case index
         Case 1: CatalogBlurb = "7 x 5 in AX by repeated addition. Result stored at 0x080."
         Case 2: CatalogBlurb = "Read 8 keys and show each one on the LCD."
-        Case 3: CatalogBlurb = "Scattered loads and stores that force page replacement."
+        Case 3: CatalogBlurb = "FIFO demo: follow 2Bh through RAM, swap and back into DX."
     End Select
 End Function
 
@@ -849,10 +849,17 @@ Private Function CatalogLines(ByVal index As Integer) As Variant
                 "HLT                ; stop")
         Case 3
             CatalogLines = Array( _
-                "MOV CX, 3", "pass: LOAD AX, [0x020]", "LOAD BX, [0x060]", _
-                "ADD AX, BX", "STORE [0x0A0], AX", "LOAD DX, [0x0E0]", _
-                "STORE [0x120], DX", "LOAD BX, [0x160]", "STORE [0x1A0], BX", _
-                "LOAD AX, [0x1C0]", "DEC CX", "JNZ pass", "HLT")
+                "MOV   AX, 0x2B      ; prepare the value to track", _
+                "STORE [0x0A5], AX   ; P5 offset 05h: RAM = 2Bh, Dirty = 1, swap still 00h", _
+                "LOAD  BX, [0x020]   ; P1", _
+                "LOAD  BX, [0x040]   ; P2", _
+                "LOAD  BX, [0x060]   ; P3", _
+                "LOAD  BX, [0x080]   ; P4", _
+                "LOAD  BX, [0x0C0]   ; P6", _
+                "LOAD  BX, [0x0E0]   ; P7: memory pressure can evict the code page", _
+                "LOAD  BX, [0x100]   ; P8: ensure P5 is evicted and swap contains 2Bh", _
+                "LOAD  DX, [0x0A5]   ; fault on P5: reload 2Bh at offset 05h and copy it to DX", _
+                "HLT                 ; DX = 2Bh")
     End Select
 End Function
 
