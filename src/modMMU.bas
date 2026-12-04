@@ -214,7 +214,7 @@ End Function
 
 ' ---------- TESTS ----------
 ' Run with F5 (cursor inside the Sub) and watch the Immediate window (Ctrl+G)
-Public Sub Test_PageTable()
+Public Function Test_PageTable() As Long
     Dim i As Integer, fails As Integer, ws As Worksheet
 
     ' 1) Initial state in memory
@@ -252,9 +252,10 @@ Public Sub Test_PageTable()
     End If
 
     Debug.Print IIf(fails = 0, "Test_PageTable: ALL OK", "Test_PageTable: " & fails & " FAIL(S)")
-End Sub
+    Test_PageTable = fails
+End Function
 
-Public Sub Test_Translate()
+Public Function Test_Translate() As Long
     Dim fails As Integer, p As Integer, ws As Worksheet
     InitPageTable
     Set ws = ThisWorkbook.Worksheets(SH_MEM)
@@ -294,7 +295,8 @@ Public Sub Test_Translate()
 
     InitPageTable
     Debug.Print IIf(fails = 0, "Test_Translate: ALL OK", "Test_Translate: " & fails & " FAIL(S)")
-End Sub
+    Test_Translate = fails
+End Function
 
 ' Prepares a clean machine for the Page Fault tests:
 ' swap with one pattern per page (VMem(p*32) = 100+p), frames 0..6 at 0,
@@ -319,7 +321,7 @@ Private Sub LoadFirstPages(ByVal n As Integer)
     Next p
 End Sub
 
-Public Sub Test_PageFault()
+Public Function Test_PageFault() As Long
     Dim fails As Integer, p As Integer, ws As Worksheet
     Dim oldPolicy As Integer, oldClock As Long
     oldPolicy = ReplacePolicy: oldClock = Clock
@@ -394,4 +396,5 @@ Public Sub Test_PageFault()
     ReplacePolicy = oldPolicy
     Clock = oldClock
     Debug.Print IIf(fails = 0, "Test_PageFault: ALL OK", "Test_PageFault: " & fails & " FAIL(S)")
-End Sub
+    Test_PageFault = fails
+End Function

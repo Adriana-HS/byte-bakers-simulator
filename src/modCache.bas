@@ -354,7 +354,7 @@ Private Sub ResetCachesForTest()
     Stats = emptyStats
 End Sub
 
-Public Sub Test_CacheL1I()
+Public Function Test_CacheL1I() As Long
     Dim fails As Integer, i As Integer, v As Integer, ok As Boolean
     Dim ws As Worksheet
     Set ws = GetCacheSheet()
@@ -433,9 +433,10 @@ Public Sub Test_CacheL1I()
     If CStr(ws.Cells(L1I_ROW, 3).value) <> "-" Then fails = fails + 1: Debug.Print "  FAIL  cleanup: the L1I row was not reset to '-'"
 
     Debug.Print IIf(fails = 0, "Test_CacheL1I: ALL OK", "Test_CacheL1I: " & fails & " FAIL(S)")
-End Sub
+    Test_CacheL1I = fails
+End Function
 
-Public Sub Test_CacheL1D()
+Public Function Test_CacheL1D() As Long
     Dim fails As Integer, i As Integer, v As Integer
     Dim ws As Worksheet
     Set ws = GetCacheSheet()
@@ -517,9 +518,10 @@ Public Sub Test_CacheL1D()
     If CStr(ws.Cells(L1D_ROW, 3).value) <> "-" Then fails = fails + 1: Debug.Print "  FAIL  cleanup: the L1D row was not reset to '-'"
 
     Debug.Print IIf(fails = 0, "Test_CacheL1D: ALL OK", "Test_CacheL1D: " & fails & " FAIL(S)")
-End Sub
+    Test_CacheL1D = fails
+End Function
 
-Public Sub Test_CacheL2()
+Public Function Test_CacheL2() As Long
     Dim fails As Integer, i As Integer, v As Integer
     Dim ws As Worksheet
     Set ws = GetCacheSheet()
@@ -612,7 +614,8 @@ Public Sub Test_CacheL2()
     ShowAllL2Rows "-"
 
     Debug.Print IIf(fails = 0, "Test_CacheL2: ALL OK", "Test_CacheL2: " & fails & " FAIL(S)")
-End Sub
+    Test_CacheL2 = fails
+End Function
 
 ' For the PR screenshot: fills the 4 L2 lines and then forces an LRU replacement.
 ' Afterwards run Test_CacheL2 to leave everything clean.

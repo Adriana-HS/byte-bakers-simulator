@@ -163,6 +163,13 @@ Public Sub BtnSave()
     SaveProgram nm
 End Sub
 
+Public Function AssembleCatalogExample(ByVal index As Integer) As Variant
+    Dim lines As Variant
+    If index < 1 Or index > 3 Then Err.Raise 5, , "Invalid catalog example."
+    lines = CatalogLines(index)
+    AssembleCatalogExample = Assemble(lines)
+End Function
+
 Public Sub OpenCatalog(ByVal index As Integer)
     Dim ws As Worksheet
     Dim lines As Variant

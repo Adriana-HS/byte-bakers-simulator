@@ -21,6 +21,7 @@ Private instructionAddress As Integer
 Private faultText As String
 Private logRow As Long
 Private stepDesc As String
+Private displayStep As Boolean
 Private lastMicroStep As Integer
 Private lastPhase As String
 Private lastDesc As String
@@ -40,6 +41,15 @@ Private Const LOG_BLANK_TO As Long = 24
 ' =====================================================================
 
 Public Sub StepMicro()
+    ExecuteMicroStep True
+End Sub
+
+' Catalog regressions use the same micro-operations without per-step UI work.
+Public Sub StepMicroForRegression()
+    ExecuteMicroStep False
+End Sub
+
+Private Sub ExecuteMicroStep(ByVal showStep As Boolean)
     Dim executedStep As Integer
     If CPU.Halted Then
         RunFlag = False
@@ -49,6 +59,7 @@ Public Sub StepMicro()
 
     On Error GoTo EH
     executedStep = MicroStep
+    displayStep = showStep
     stepDesc = ""
     Clock = Clock + 1
     Bus.Clk = True
@@ -80,9 +91,11 @@ Public Sub StepMicro()
     End If
 
     PublishStep executedStep
-    On Error Resume Next
-    RefreshAll
-    On Error GoTo 0
+    If displayStep Then
+        On Error Resume Next
+        RefreshAll
+        On Error GoTo 0
+    End If
     Bus.Clk = False
     Exit Sub
 EH:
@@ -99,9 +112,11 @@ Private Sub StopOnFault(ByVal description As String, ByVal executedStep As Integ
     lastPhase = PhaseForStep(executedStep, 0)
     lastDesc = description
     ReleaseBuses
-    On Error Resume Next
-    LogStep 0, description
-    RefreshAll
+    If displayStep Then
+        On Error Resume Next
+        LogStep 0, description
+        RefreshAll
+    End If
 End Sub
 
 Public Sub RunProgram()
@@ -177,7 +192,7 @@ Private Sub PublishStep(ByVal executedStep As Integer)
     lastMicroStep = executedStep
     lastPhase = PhaseForStep(executedStep, Bus.Ctrl)
     lastDesc = stepDesc
-    LogStep Bus.Ctrl, lastDesc
+    If displayStep Then LogStep Bus.Ctrl, lastDesc
 End Sub
 
 Private Function PhaseForStep(ByVal stepNumber As Integer, ByVal cw As Long) As String
@@ -205,6 +220,7 @@ Private Sub Emit(ByVal cw As Long, ByVal description As String)
     Bus.Ctrl = cw
     Bus.Clk = True
     stepDesc = description
+    If Not displayStep Then Exit Sub
     AnimateControlWord cw, description, description
     On Error Resume Next
     UI_SetText "lbl_Transfer", description

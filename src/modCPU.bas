@@ -100,7 +100,7 @@ End Function
 ' Test_CPU - self-check of the register file.
 ' Run it from the VBA editor (F5); results go to the Immediate window.
 ' =====================================================================
-Public Sub Test_CPU()
+Public Function Test_CPU() As Long
     Dim fails As Integer, i As Integer, ok As Boolean
 
     ' General registers
@@ -150,7 +150,8 @@ Public Sub Test_CPU()
         CPU.PC = 0 And Not CPU.ZF And Not CPU.CF And Not CPU.SF And Not CPU.Halted And GetReg(R_BX) = 0)
 
     Debug.Print IIf(fails = 0, "Test_CPU: ALL OK", "Test_CPU: " & fails & " FAIL(S)")
-End Sub
+    Test_CPU = fails
+End Function
 
 Private Function CpuCheck(ByVal what As String, ByVal passed As Boolean) As Integer
     Debug.Print IIf(passed, "  OK    ", "  FAIL  ") & what
