@@ -11,7 +11,7 @@ Attribute VB_Name = "modBus"
 Option Explicit
 
 ' ---------------------------------------------------------------------
-' ReleaseBuses - end of micro-step: every line back to High-Z.
+' ReleaseBuses - return every line to High-Z before a new driver can act.
 ' ---------------------------------------------------------------------
 Public Sub ReleaseBuses()
     Bus.Data = HIGH_Z
@@ -21,6 +21,14 @@ Public Sub ReleaseBuses()
     Bus.AddrDriver = ""
     Bus.Ctrl = 0
     Bus.Internal = False
+    ClearBusLineColors
+End Sub
+
+Public Sub ClearBusLineColors()
+    UI_SetHighZ PFX_WIRE & "INT_ADDR"
+    UI_SetHighZ PFX_WIRE & "ADDR"
+    UI_SetHighZ PFX_WIRE & "INT_DATA"
+    UI_SetHighZ PFX_WIRE & "DATA"
 End Sub
 
 ' ---------------------------------------------------------------------
@@ -52,7 +60,7 @@ Public Sub DriveIntAddrBus(ByVal source As String, ByVal vaddr As Integer)
     Bus.IntAddr = Wrap9(CLng(vaddr))
     Bus.AddrDriver = source
     UI_Highlight PFX_BUF & source, CLR_ACTIVE
-    UI_Highlight PFX_WIRE & "INT_ADDR", CLR_ACTIVE
+    UI_Highlight PFX_WIRE & "INT_ADDR", CLR_LOAD
 End Sub
 
 ' ---------------------------------------------------------------------
@@ -60,7 +68,7 @@ End Sub
 ' ---------------------------------------------------------------------
 Public Sub DriveExtAddrBus(ByVal paddr As Integer)
     Bus.ExtAddr = Wrap8(CLng(paddr))
-    UI_Highlight PFX_WIRE & "ADDR", CLR_ACTIVE
+    UI_Highlight PFX_WIRE & "ADDR", CLR_LOAD
 End Sub
 
 ' ---------------------------------------------------------------------

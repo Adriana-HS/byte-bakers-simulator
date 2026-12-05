@@ -94,6 +94,7 @@ Private Sub ExecuteMicroStep(ByVal showStep As Boolean)
     If displayStep Then
         On Error Resume Next
         RefreshAll
+        If (Bus.Ctrl And (SIG_MEM_R Or SIG_MEM_W)) <> 0 Then AnimateSimulatorMemoryAccess
         On Error GoTo 0
     End If
     Bus.Clk = False
@@ -212,7 +213,7 @@ Private Function PhaseForStep(ByVal stepNumber As Integer, ByVal cw As Long) As 
 End Function
 
 Private Sub Emit(ByVal cw As Long, ByVal description As String)
-    Dim msg As String
+    Dim msg As String, useMemoryMap As Boolean
     msg = ValidateControlWord(cw)
     If Len(msg) > 0 Then
         Err.Raise vbObjectError + 520, "modControlUnit", msg
@@ -221,7 +222,8 @@ Private Sub Emit(ByVal cw As Long, ByVal description As String)
     Bus.Clk = True
     stepDesc = description
     If Not displayStep Then Exit Sub
-    AnimateControlWord cw, description, description
+    If (cw And (SIG_MEM_R Or SIG_MEM_W)) <> 0 Then useMemoryMap = HasSimulatorMemoryMap()
+    If Not useMemoryMap Then AnimateControlWord cw, description, description
     On Error Resume Next
     UI_SetText "lbl_Transfer", description
     On Error GoTo 0

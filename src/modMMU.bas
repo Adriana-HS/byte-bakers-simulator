@@ -140,6 +140,7 @@ End Function
 ' Page 15 (I/O, Pinned) is never a victim.
 Public Sub HandlePageFault(ByVal vpn As Integer)
     Dim pfn As Integer, victim As Integer
+    Dim wroteBack As Boolean
     If vpn < 0 Or vpn > NUM_VPAGES - 1 Then
         Err.Raise vbObjectError + 533, "MMU", "Pagina virtual fuera de rango (0-" & NUM_VPAGES - 1 & "): " & vpn
     End If
@@ -149,10 +150,12 @@ Public Sub HandlePageFault(ByVal vpn As Integer)
     UI_PageFaultFlash vpn                            ' red flash (K10)
 
     pfn = FindFreeFrame()
+    victim = -1
     If pfn = -1 Then
         victim = ChooseVictim()
         pfn = PageTable(victim).pfn
-        If PageTable(victim).Dirty Then SwapOut victim, pfn
+        wroteBack = PageTable(victim).Dirty
+        If wroteBack Then SwapOut victim, pfn
         With PageTable(victim)
             .Present = False
             .Dirty = False
@@ -176,6 +179,7 @@ Public Sub HandlePageFault(ByVal vpn As Integer)
         .LastUse = Clock                             ' for LRU
     End With
     FrameOwner(pfn) = vpn
+    RecordSimulatorPageFault vpn, pfn, victim, wroteBack
     RefreshPageTableRow vpn
 End Sub
 

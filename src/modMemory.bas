@@ -8,7 +8,7 @@ Option Explicit
 ' =====================================================================
 
 Public Function MemRead(ByVal vaddr As Integer, ByVal isInstr As Boolean) As Integer
-    Dim paddr As Integer, l1Hits As Long, l2Hits As Long
+    Dim paddr As Integer, l1Hits As Long, l2Hits As Long, caches As Long
     Dim source As String, operation As String
 
     paddr = Translate(vaddr, False)
@@ -21,31 +21,36 @@ Public Function MemRead(ByVal vaddr As Integer, ByVal isInstr As Boolean) As Int
         l2Hits = Stats.L2Hit
         If isInstr Then
             MemRead = CacheReadL1I(paddr)
+            caches = SIM_CACHE_L1I
         Else
             MemRead = CacheReadL1D(paddr)
+            caches = SIM_CACHE_L1D
         End If
 
         If Stats.L1IHit + Stats.L1DHit > l1Hits Then
             source = IIf(isInstr, "L1I", "L1D")
-        ElseIf Stats.L2Hit > l2Hits Then
-            source = "L2"
         Else
-            source = "RAM"
+            caches = caches Or SIM_CACHE_L2
+            source = IIf(Stats.L2Hit > l2Hits, "L2", "RAM")
         End If
     End If
-    RecordSimulatorMemoryAccess vaddr, paddr, MemRead, operation, source
+    RecordSimulatorMemoryAccess vaddr, paddr, MemRead, operation, source, caches
 End Function
 
 Public Sub MemWrite(ByVal vaddr As Integer, ByVal value As Integer)
-    Dim paddr As Integer, b As Integer
+    Dim paddr As Integer, b As Integer, l1Hits As Long, l2Hits As Long, caches As Long
     b = value And BYTE_MAX                   ' memory stores 8 bits
     paddr = Translate(vaddr, True)
     If vaddr \ PAGE_SIZE = IO_VPAGE Then
         RAM(paddr) = b                       ' I/O: no cache
         RecordSimulatorMemoryAccess vaddr, paddr, b, "WRITE", "I/O"
     Else
+        l1Hits = Stats.L1DHit
+        l2Hits = Stats.L2Hit
         CacheWriteL1D paddr, b               ' write-through
-        RecordSimulatorMemoryAccess vaddr, paddr, b, "WRITE", "RAM"
+        If Stats.L1DHit > l1Hits Then caches = caches Or SIM_CACHE_L1D
+        If Stats.L2Hit > l2Hits Then caches = caches Or SIM_CACHE_L2
+        RecordSimulatorMemoryAccess vaddr, paddr, b, "WRITE", "RAM", caches
     End If
 End Sub
 

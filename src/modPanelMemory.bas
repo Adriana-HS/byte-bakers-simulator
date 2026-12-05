@@ -215,31 +215,36 @@ End Sub
 
 ' Repaints the mini summary from the machine state. Does nothing if the
 ' Simulator sheet or the mini shapes do not exist yet.
-Private Sub RefreshMiniMemory()
-    Dim ws As Worksheet, i As Integer, k As Integer
-    Dim owner As Integer, base As Integer, preview As String
+Public Sub RefreshMiniMemory()
+    Dim ws As Worksheet, i As Integer, owner As Integer, selected As Integer
+    Dim color As Long, caption As String
     On Error Resume Next
     Set ws = ThisWorkbook.Worksheets(SH_SIM)
     On Error GoTo 0
     If ws Is Nothing Then Exit Sub
     If Not HasShape(ws, MINI_PREFIX & "0") Then Exit Sub
 
+    selected = SelectedFrameNumber()
     For i = 0 To NUM_FRAMES - 1
-        If i <> IO_FRAME Then
-            owner = FrameOwner(i)
-            If owner < 0 Then
-                UI_SetText MINI_PREFIX & i, "F" & i & vbLf & "free"
-                UI_SetFill MINI_PREFIX & i, CLR_HIGHZ
-            Else
-                base = i * PAGE_SIZE
-                preview = ""
-                For k = 0 To BytesToShow() - 1
-                    If k > 0 Then preview = preview & " "
-                    preview = preview & FormatByte(RAM(base + k))
-                Next k
-                UI_SetText MINI_PREFIX & i, "F" & i & "  P" & owner & vbLf & preview
-                UI_SetFill MINI_PREFIX & i, CLR_LOAD
-            End If
+        owner = FrameOwner(i)
+        color = CLR_SURFACE
+        If i = IO_FRAME Then
+            caption = "I/O (P" & IO_VPAGE & ")"
+        ElseIf owner < 0 Then
+            caption = "free"
+            color = CLR_HIGHZ
+        Else
+            caption = "P" & owner
+        End If
+        If SimulatorFrameIsActive(i) Then color = CLR_LOAD
+        UI_SetText MINI_PREFIX & i, "F" & i & vbLf & caption
+        UI_SetFill MINI_PREFIX & i, color
+        If HasShape(ws, MINI_PREFIX & i) Then
+            With ws.Shapes(MINI_PREFIX & i).Line
+                .Visible = IIf(i = selected, msoTrue, msoFalse)
+                .ForeColor.RGB = CLR_HIGHZ
+                .Weight = 2
+            End With
         End If
     Next i
 
@@ -580,7 +585,6 @@ Public Sub RefreshMemoryPanel()
     PaintPolicySelector ws
     PaintFormatSelector ws
     RefreshEditGrid ws
-    RefreshMiniMemory
 End Sub
 
 ' One cache box back to grey, its label chip empty
@@ -632,6 +636,7 @@ Public Sub UI_PageFaultFlash(ByVal vpn As Integer)
     If AnimDelay <= 0 Then Exit Sub
     If vpn < 0 Or vpn >= NUM_VPAGES Then Exit Sub
     Set ws = ThisWorkbook.Worksheets(SH_MEM)
+    If ws.Visible <> xlSheetVisible Then Exit Sub
     r = PT_FIRST_ROW + vpn
 
     ' Remember the original look of the 5 cells (A..E)
@@ -675,6 +680,7 @@ Public Sub UI_AnimateSwapIn(ByVal vpn As Integer, ByVal pfn As Integer)
     If pfn < 0 Or pfn >= NUM_FRAMES Then Exit Sub
     If pfn = IO_FRAME Then Exit Sub
     Set ws = ThisWorkbook.Worksheets(SH_MEM)
+    If ws.Visible <> xlSheetVisible Then Exit Sub
     If Not HasShape(ws, PFX_FRM & pfn) Then BuildMemoryPanel
     Set frm = ws.Shapes(PFX_FRM & pfn)
 
@@ -706,6 +712,7 @@ Public Sub UI_AnimateLineFill(ByVal idx As Integer, ByVal Target As String)
     If AnimDelay <= 0 Then Exit Sub
     If idx < 0 Or idx >= L2_LINES Then Exit Sub
     Set ws = ThisWorkbook.Worksheets(SH_MEM)
+    If ws.Visible <> xlSheetVisible Then Exit Sub
     If Not HasShape(ws, "l2_line" & idx) Then Exit Sub
     If Not HasShape(ws, Target) Then Exit Sub
     Set src = ws.Shapes("l2_line" & idx)
@@ -1213,8 +1220,10 @@ End Sub
 Public Sub Test_MiniMemory()
     Dim fails As Integer, i As Integer, ws As Worksheet, t As String
     Dim oldOwner As Integer, oldB0 As Integer, oldB1 As Integer, oldB2 As Integer
-    Dim oldFmt As Integer, oldPolicy As Integer
+    Dim oldFmt As Integer, oldPolicy As Integer, oldClock As Long
     Set ws = ThisWorkbook.Worksheets(SH_SIM)
+    oldClock = Clock
+    Clock = Clock + 1
     BuildMemoryPanel
     BuildMiniMemory ws
 
@@ -1238,14 +1247,20 @@ Public Sub Test_MiniMemory()
     RefreshMemoryPanel
     t = ws.Shapes(MINI_PREFIX & "0").TextFrame2.TextRange.text
     If InStr(t, "P3") = 0 Then fails = fails + 1: Debug.Print "  FAIL  2: mini_0 must show P3, got: " & Replace(t, vbLf, "/")
-    If InStr(t, "1A FF 05") = 0 Then fails = fails + 1: Debug.Print "  FAIL  2: mini_0 must show 1A FF 05, got: " & Replace(t, vbLf, "/")
-    If ws.Shapes(MINI_PREFIX & "0").fill.ForeColor.RGB <> CLR_LOAD Then fails = fails + 1: Debug.Print "  FAIL  2: occupied mini frame must use CLR_LOAD"
+    If InStr(t, "1A FF 05") > 0 Then fails = fails + 1: Debug.Print "  FAIL  2: mini_0 must leave byte values to the RAM grid"
+    If ws.Cells(SimulatorMemorySectionRow("RAM") + 5, 1).Value2 <> "1A" Then
+        fails = fails + 1: Debug.Print "  FAIL  2: physical RAM grid must still show the byte"
+    End If
+    If ws.Shapes(MINI_PREFIX & "0").fill.ForeColor.RGB <> CLR_SURFACE Then
+        fails = fails + 1: Debug.Print "  FAIL  2: an occupied frame is neutral until accessed"
+    End If
 
-    ' 3) BIN view
+    ' 3) The summary remains the same across legacy number formats.
     viewFmt = FMT_BIN
     RefreshMemoryPanel
-    t = ws.Shapes(MINI_PREFIX & "0").TextFrame2.TextRange.text
-    If InStr(t, "00011010 11111111") = 0 Then fails = fails + 1: Debug.Print "  FAIL  3: mini_0 must show BIN bytes, got: " & Replace(t, vbLf, "/")
+    If ws.Shapes(MINI_PREFIX & "0").TextFrame2.TextRange.text <> t Then
+        fails = fails + 1: Debug.Print "  FAIL  3: legacy format must not change frame ownership text"
+    End If
     viewFmt = FMT_HEX
 
     ' 4) Frame 0 free again
@@ -1278,6 +1293,7 @@ Public Sub Test_MiniMemory()
     RAM(0) = oldB0: RAM(1) = oldB1: RAM(2) = oldB2
     viewFmt = oldFmt
     ReplacePolicy = oldPolicy
+    Clock = oldClock
     BuildMemoryPanel
     RefreshMemoryPanel
 

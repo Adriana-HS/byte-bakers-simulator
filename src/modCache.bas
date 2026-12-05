@@ -209,7 +209,9 @@ Private Function ShapeExists(ByVal nm As String) As Boolean
     Dim s As Shape
     On Error Resume Next
     Set s = ThisWorkbook.Worksheets(SH_SIM).Shapes(nm)
-    If s Is Nothing Then Set s = ThisWorkbook.Worksheets(SH_MEM).Shapes(nm)
+    If s Is Nothing Then
+        If ThisWorkbook.Worksheets(SH_MEM).Visible = xlSheetVisible Then Set s = ThisWorkbook.Worksheets(SH_MEM).Shapes(nm)
+    End If
     On Error GoTo 0
     ShapeExists = Not (s Is Nothing)
 End Function
