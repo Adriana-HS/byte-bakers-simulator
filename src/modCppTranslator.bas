@@ -12,12 +12,13 @@ Private Const DIVISION_SPILL As String = "[0x1DF]"
 ' The preview map is indexed by ASM row, so a single source statement may own several instructions.
 Public Function TranslateCpp(ByVal source As String, ByVal capacity As Long, ByRef output As Variant, _
         ByRef preview As Variant, ByRef issue As String, ByRef badLine As Long, _
-        Optional ByRef numericHint As String) As Boolean
+        Optional ByRef numericHint As String, Optional ByRef gccStatements As Collection) As Boolean
     Dim lines As Variant, code() As Variant, sourceMap() As Variant
     Dim lineNo As Long, count As Long, commentAt As Long
     Dim firstStatement As String
 
     numericHint = vbNullString
+    Set gccStatements = Nothing
     lines = Split(Replace(Replace(source, vbCrLf, vbLf), vbCr, vbLf) & vbLf, vbLf)
     For lineNo = 0 To UBound(lines) - 1
         lines(lineNo) = Replace(lines(lineNo), vbTab, " ")
@@ -34,7 +35,8 @@ Public Function TranslateCpp(ByVal source As String, ByVal capacity As Long, ByR
     ReDim code(1 To capacity, 1 To 1)
     ReDim sourceMap(1 To capacity, 1 To 2)
     If Left$(firstStatement, 4) = "int " Then
-        If Not TranslateMain(lines, code, sourceMap, count, issue, badLine, numericHint) Then GoTo InvalidSource
+        Set gccStatements = New Collection
+        If Not TranslateMain(lines, code, sourceMap, count, issue, badLine, numericHint, gccStatements) Then GoTo InvalidSource
     Else
         If Not TranslateByteFragment(lines, code, sourceMap, count, issue, badLine) Then GoTo InvalidSource
     End If
@@ -103,11 +105,11 @@ End Function
 ' Each local has a known value for diagnostics and a register for actual execution.
 Private Function TranslateMain(ByVal lines As Variant, ByRef code() As Variant, _
         ByRef sourceMap() As Variant, ByRef count As Long, ByRef issue As String, ByRef badLine As Long, _
-        ByRef numericHint As String) As Boolean
+        ByRef numericHint As String, ByVal gccStatements As Collection) As Boolean
     Dim tokens As Collection, variables As Object
     Dim signature As Object, declaration As Object, arithmetic As Object, returnZero As Object, matches As Object
     Dim token As Variant
-    Dim statement As String, variable As String, expression As String, destination As String, operand As String
+    Dim statement As String, variable As String, expression As String, destination As String, operand As String, typeName As String
     Dim item As Variant, instructions As Collection, value As Long, unitsPerWhole As Long, i As Long
     Dim signedHint As String, floatHint As String
 
@@ -141,7 +143,8 @@ Private Function TranslateMain(ByVal lines As Variant, ByRef code() As Variant, 
         Set matches = declaration.Execute(statement)
         issue = "Use an int or float declaration with a literal, a variable, or two operands joined by +, -, * or /."
         If matches.Count = 0 Then Exit Function
-        unitsPerWhole = IIf(matches(0).SubMatches(0) = "float", FLOAT_SCALE, 1)
+        typeName = matches(0).SubMatches(0)
+        unitsPerWhole = IIf(typeName = "float", FLOAT_SCALE, 1)
         variable = matches(0).SubMatches(1)
         expression = Trim$(matches(0).SubMatches(2))
         If InStr(expression, "--") > 0 Then Exit Function
@@ -167,6 +170,7 @@ Private Function TranslateMain(ByVal lines As Variant, ByRef code() As Variant, 
             EmitCppInstruction code, sourceMap, count, CStr(item), badLine, statement
         Next item
         variables.Add variable, Array(destination, value, unitsPerWhole)
+        gccStatements.Add Array(typeName, variable, expression, badLine, statement)
         If unitsPerWhole = FLOAT_SCALE Then
             floatHint = variable & " = " & ByteHex(value) & " (" & CStr(value / FLOAT_SCALE) & ")"
         ElseIf value < 0 Then

@@ -12,6 +12,11 @@ Private Const ASM_DRAFT As String = "CT12:CT80"
 Private Const MODE_ASM As String = "ASM"
 Private Const MODE_CPP As String = "C++"
 Private updatingPreview As Boolean
+Private gccDraft As String
+Private gccOutput As Variant
+Private gccSourceMap As Variant
+Private gccMessage As String
+Private gccHint As String
 
 ' Run once after importing the modules. The worksheet event is saved with the workbook.
 Public Sub InstallCppEditor()
@@ -126,6 +131,7 @@ Public Sub OnCppEditorChange(ByVal Target As Range)
 End Sub
 
 Public Sub OnCppTextChange()
+    gccDraft = vbNullString
     UpdateEditor ThisWorkbook.Worksheets(SH_PROG), True
 End Sub
 
@@ -166,9 +172,30 @@ End Sub
 
 Public Sub ClearCppEditor(ByVal ws As Worksheet)
     Dim editor As OLEObject
+    gccDraft = vbNullString
     Set editor = CppControl(ws)
     If Not editor Is Nothing Then editor.Object.Text = vbNullString
     UpdateEditor ws, True
+End Sub
+
+Public Sub BtnCompileCppGcc()
+    Dim ws As Worksheet, editor As OLEObject, preview As Variant
+    Set ws = ThisWorkbook.Worksheets(SH_PROG)
+    If Not IsCppEditorActive(ws) Then Exit Sub
+    Set editor = CppControl(ws)
+    If editor Is Nothing Then Exit Sub
+    gccDraft = CStr(editor.Object.Text)
+    gccOutput = Empty
+    gccSourceMap = Empty
+    If Len(Trim$(gccDraft)) = 0 Then
+        gccDraft = vbNullString
+    Else
+        PaintCppStatus ws, "COMPILING WITH GCC", "Generating Byte Bakers ASM from GCC output.", False
+        If CompileCppWithGcc(gccDraft, ws.Range(ASM_EDITOR).Rows.Count, gccOutput, gccSourceMap, gccMessage, gccHint) Then
+            gccMessage = vbNullString
+        End If
+    End If
+    PrepareCppSource ws, preview
 End Sub
 
 ' Load calls this too so even an edit made with events disabled is validated.
@@ -176,7 +203,7 @@ Public Function PrepareCppSource(ByVal ws As Worksheet, ByRef preview As Variant
     Dim editor As OLEObject
     Dim asm As Range
     Dim output As Variant
-    Dim issue As String, numericHint As String
+    Dim issue As String, numericHint As String, source As String
     Dim badLine As Long
 
     If Not IsCppEditorActive(ws) Then
@@ -193,7 +220,23 @@ Public Function PrepareCppSource(ByVal ws As Worksheet, ByRef preview As Variant
     Set asm = ws.Range(ASM_EDITOR)
     asm.Interior.Color = CLR_TEXT
     asm.Font.Bold = False
-    If TranslateCpp(CStr(editor.Object.Text), asm.Rows.Count, output, preview, issue, badLine, numericHint) Then
+    source = CStr(editor.Object.Text)
+    If Len(gccDraft) > 0 And StrComp(source, gccDraft, vbBinaryCompare) = 0 Then
+        If IsEmpty(gccOutput) Then
+            asm.ClearContents
+            ws.Range("B11").Value2 = "Fix the GCC error, then compile again."
+            PaintCppStatus ws, "GCC COMPILE ERROR", gccMessage, True
+        Else
+            asm.Value2 = gccOutput
+            preview = gccSourceMap
+            ws.Range("B11").Value2 = "GCC -> Byte Bakers ASM"
+            If Len(gccHint) = 0 Then gccHint = "Load to Simulator uses this GCC result."
+            PaintCppStatus ws, "GCC ASM READY", gccHint, False
+            PrepareCppSource = True
+        End If
+        Exit Function
+    End If
+    If TranslateCpp(source, asm.Rows.Count, output, preview, issue, badLine, numericHint) Then
         asm.Value2 = output
         ws.Range("B11").Value2 = "Generated from C++"
         If Len(numericHint) = 0 Then numericHint = "Load to Simulator checks the generated ASM."
@@ -225,6 +268,9 @@ Private Sub SetSourceMode(ByVal ws As Worksheet, ByVal mode As String)
         ws.Range(ACTIVE_MODE).ClearContents
     End If
     If ws.Range(MODE_PICKER).Value2 <> mode Then ws.Range(MODE_PICKER).Value2 = mode
+    On Error Resume Next
+    ws.Shapes("btn_LGcc").Visible = IIf(mode = MODE_CPP, msoTrue, msoFalse)
+    On Error GoTo 0
 End Sub
 
 Private Sub PaintCppStatus(ByVal ws As Worksheet, ByVal title As String, _

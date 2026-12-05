@@ -109,6 +109,8 @@ Public Sub BuildProgramsSheet()
     BuildCppEditor ws
     actionLeft = ws.Columns("E").Left + 4
     AddLoaderButton ws, "btn_LLoad", actionLeft, ws.Rows(6).Top + 1, "Load to Simulator", "BtnLoad", CLR_BG, 105
+    AddLoaderButton ws, "btn_LGcc", actionLeft + 113, ws.Rows(6).Top + 1, "Compile with GCC", "BtnCompileCppGcc", CLR_TEXT, 108
+    ws.Shapes("btn_LGcc").Visible = IIf(IsCppEditorActive(ws), msoTrue, msoFalse)
     If IsCppEditorActive(ws) Then
         PrepareCppSource ws, cppPreview
     ElseIf Application.CountA(ws.Range("B" & ED_ROW).Resize(ED_ROWS, 1)) = 0 Then
