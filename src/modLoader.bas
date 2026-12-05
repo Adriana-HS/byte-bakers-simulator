@@ -19,6 +19,7 @@ Private Const PICKER_COL As Long = STORE_COL + ED_ROWS + 1
 Private Const EXAMPLE_PREFIX As String = "Example - "
 Private Const SAVED_PREFIX As String = "Saved - "
 Private loadedSourceMap As Variant
+Private loadedCppSource As Variant
 
 Public Sub BuildProgramsSheet()
     Dim ws As Worksheet
@@ -28,6 +29,7 @@ Public Sub BuildProgramsSheet()
     Dim buildError As Long
     Dim buildDescription As String
     Dim actionLeft As Single
+    Dim cppPreview As Variant
     previousScreen = Application.ScreenUpdating
     On Error GoTo Failed
     Set ws = ProgSheet()
@@ -42,7 +44,7 @@ Public Sub BuildProgramsSheet()
     ws.Cells.Font.Color = CLR_BG
     ws.Columns("A").ColumnWidth = 18
     ws.Columns("B").ColumnWidth = 78
-    ws.Columns("C").ColumnWidth = 23
+    ws.Columns("C").ColumnWidth = 4
     ws.Range("A1").Value = "Assembler"
     ws.Range("A1").Font.Name = "Segoe UI"
     ws.Range("A1").Font.Size = 12
@@ -92,7 +94,7 @@ Public Sub BuildProgramsSheet()
     AddLoaderButton ws, "btn_LSave", actionLeft + 160, ws.Rows(10).Top + 6, "Save", "BtnSave", CLR_TEXT
     AddLoaderButton ws, "btn_LDelete", actionLeft + 240, ws.Rows(10).Top + 6, "Delete saved", "BtnDeleteSaved", CLR_TEXT, 90
 
-    ws.Range("A11").Value = "2   EDITOR"
+    ws.Range("A11").Value = "2   ASM EDITOR"
     LibraryMessage ws, "Choose a program above, then Open."
     ws.Range("A11:B11").Font.Bold = True
     ws.Range("A11:B11").Font.Color = CLR_TEXT
@@ -101,22 +103,17 @@ Public Sub BuildProgramsSheet()
     ws.Rows(11).RowHeight = 22
 
     PaintEditorChrome ws
-    With ws.Range("C12:C16")
-        .Interior.Color = CLR_TEXT
-    End With
-    With ws.Range("C12")
-        .Value2 = "  SIMULATOR"
-        .Font.Bold = True
-        .Font.Color = CLR_TEXT
-        .Interior.Color = CLR_BG
-    End With
-    actionLeft = ws.Columns("C").Left + 7
-    AddLoaderButton ws, "btn_LLoad", actionLeft, ws.Rows(13).Top + 4, "Load to Simulator", "BtnLoad", CLR_BG, 105
-    With ws.Range("C15")
-        .Value2 = "  Checks ASM before loading"
-        .Font.Size = 9
-    End With
-    If Application.CountA(ws.Range("B" & ED_ROW).Resize(ED_ROWS, 1)) = 0 Then OpenCatalog 1
+    ' Clear the previous load card from workbooks that already have Programs.
+    ws.Range("C12:C16").ClearContents
+    ws.Range("C12:C16").Interior.ColorIndex = xlNone
+    BuildCppEditor ws
+    actionLeft = ws.Columns("E").Left + 4
+    AddLoaderButton ws, "btn_LLoad", actionLeft, ws.Rows(6).Top + 1, "Load to Simulator", "BtnLoad", CLR_BG, 105
+    If IsCppEditorActive(ws) Then
+        PrepareCppSource ws, cppPreview
+    ElseIf Application.CountA(ws.Range("B" & ED_ROW).Resize(ED_ROWS, 1)) = 0 Then
+        OpenCatalog 1
+    End If
     ws.Activate
     On Error Resume Next
     ActiveWindow.Zoom = 100
@@ -176,6 +173,7 @@ Public Sub OpenCatalog(ByVal index As Integer)
     Dim i As Long
     Set ws = ProgSheet()
     If index < 1 Or index > 3 Then Exit Sub
+    UseAsmEditor ws
     MarkCatalog ws, index
     If ws.Cells(9, STORE_COL).Value2 = STORE_VERSION Then ws.Range("B9").Value2 = EXAMPLE_PREFIX & CatalogName(index)
     LibraryMessage ws, "Opened """ & CatalogName(index) & """. Use Load to send it to Simulator."
@@ -205,8 +203,10 @@ End Sub
 
 Public Sub VerifyEditor()
     Dim lines As Variant
+    Dim cppPreview As Variant
     Dim ws As Worksheet
     Set ws = ProgSheet()
+    If Not PrepareCppSource(ws, cppPreview) Then Exit Sub
     ClearMarks ws
     lines = EditorLines(ws)
     On Error GoTo Failed
@@ -238,11 +238,13 @@ Public Sub LoadEditor()
     Dim lines As Variant
     Dim raw As Variant
     Dim sourceMap As Variant
+    Dim cppPreview As Variant
     Dim bytes() As Integer
     Dim i As Long
     Dim n As Long
     Dim ws As Worksheet
     Set ws = ProgSheet()
+    If Not PrepareCppSource(ws, cppPreview) Then Exit Sub
     ClearMarks ws
     lines = EditorLines(ws)
     On Error GoTo Failed
@@ -273,6 +275,7 @@ Public Sub LoadEditor()
     ClearLogSheet
     DemandPaging
     loadedSourceMap = sourceMap
+    loadedCppSource = cppPreview
     RefreshAll
     ThisWorkbook.Worksheets(SH_SIM).Activate
     Exit Sub
@@ -297,10 +300,20 @@ Private Sub ShowAssemblyProblem(ByVal ws As Worksheet, ByVal errorNumber As Long
 End Sub
 
 Public Function LoadedSourceText(ByVal address As Integer) As String
+    Dim lineNo As Long
     If Not IsArray(loadedSourceMap) Then Exit Function
     If address < 0 Or address > UBound(loadedSourceMap, 1) Then Exit Function
     If IsEmpty(loadedSourceMap(address, 0)) Then Exit Function
-    LoadedSourceText = "[Line " & loadedSourceMap(address, 0) & "] " & loadedSourceMap(address, 1)
+    lineNo = loadedSourceMap(address, 0)
+    If IsArray(loadedCppSource) Then
+        If Not IsEmpty(loadedCppSource(lineNo, 1)) Then
+            LoadedSourceText = "[C++ L" & loadedCppSource(lineNo, 1) & " PC=" & _
+                Right$("000" & Hex$(address), 3) & "h] " & loadedCppSource(lineNo, 2) & _
+                " -> " & loadedSourceMap(address, 1)
+            Exit Function
+        End If
+    End If
+    LoadedSourceText = "[Line " & lineNo & "] " & loadedSourceMap(address, 1)
 End Function
 
 Public Sub SaveProgram(ByVal nm As String)
@@ -309,12 +322,14 @@ Public Sub SaveProgram(ByVal nm As String)
     Dim row As Long
     Dim storedName As String
     Dim count As Long
+    Dim cppPreview As Variant
     Set ws = ProgSheet()
     nm = Trim$(nm)
     If Len(nm) = 0 Or InStr(nm, vbCr) > 0 Or InStr(nm, vbLf) > 0 Then
         LibraryMessage ws, "Enter a program name on one line."
         Exit Sub
     End If
+    If Not PrepareCppSource(ws, cppPreview) Then Exit Sub
     source = ws.Cells(ED_ROW, 2).Resize(ED_ROWS, 1).Value2
     For row = 1 To ED_ROWS
         If Len(Trim$(CStr(source(row, 1)))) > 0 Then count = count + 1
@@ -359,6 +374,7 @@ Public Sub BtnUseSaved()
     For i = 1 To ED_ROWS
         editor(i, 1) = source(1, i)
     Next i
+    UseAsmEditor ws
     ClearEditor ws
     ws.Cells(ED_ROW, 2).Resize(ED_ROWS, 1).Value2 = editor
     MarkCatalog ws, 0
@@ -370,9 +386,14 @@ Public Sub BtnNewSaved()
     Dim ws As Worksheet
     Set ws = ProgSheet()
     EnsureSavedStore ws
-    ClearEditor ws
     MarkCatalog ws, 0
     RefreshSavedPicker ws, ""
+    If IsCppEditorActive(ws) Then
+        ClearCppEditor ws
+        Exit Sub
+    End If
+    UseAsmEditor ws
+    ClearEditor ws
     ResetEditorStatus ws
     LibraryMessage ws, "Enter a program, then Save it with a new name."
 End Sub
@@ -608,6 +629,7 @@ Public Function Test_SourceTrace() As Long
     Application.EnableEvents = False
     Set ws = ProgSheet()
     Set banner = ThisWorkbook.Worksheets(SH_SIM).Shapes("lbl_Clock")
+    UseAsmEditor ws
     ClearEditor ws
     ws.Cells(ED_ROW, 2).Value = "; Loop trace"
     ws.Cells(ED_ROW + 1, 2).Value = "MOV AX, 2"
