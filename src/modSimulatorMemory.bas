@@ -40,6 +40,7 @@ Private accessKind As String
 Private accessTarget As String
 Private faultClock As Long
 Private faultDescription As String
+Private faultDirtyVictim As Integer
 
 Public Sub ResetSimulatorMemoryView()
     selectedPage = 0
@@ -73,6 +74,8 @@ End Function
 Public Sub RecordSimulatorPageFault(ByVal vpn As Integer, ByVal pfn As Integer, _
         ByVal victim As Integer, ByVal wroteBack As Boolean)
     faultClock = Clock
+    faultDirtyVictim = -1
+    If wroteBack Then faultDirtyVictim = victim
     faultDescription = "Reload P" & vpn & " -> F" & pfn & "; resume access."
     If victim >= 0 Then
         If wroteBack Then
@@ -85,6 +88,11 @@ End Sub
 
 Public Function SimulatorPageFaultText() As String
     If faultClock = Clock Then SimulatorPageFaultText = faultDescription
+End Function
+
+Public Function SimulatorDirtyPageVictim() As Integer
+    SimulatorDirtyPageVictim = -1
+    If Len(SimulatorPageFaultText()) > 0 Then SimulatorDirtyPageVictim = faultDirtyVictim
 End Function
 
 Public Sub RecordSimulatorMemoryAccess(ByVal vaddr As Integer, ByVal paddr As Integer, _
