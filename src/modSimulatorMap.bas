@@ -1,0 +1,525 @@
+Attribute VB_Name = "modSimulatorMap"
+Option Explicit
+
+Private Const HEADER_ROWS As Long = 7
+Private Const BODY_SHIFT As Single = 86
+Private Const MAP_WIDTH As Single = 1296
+Private Const ROUTE_PREFIX As String = "anim_map_"
+
+Private lastRoute As String
+
+Public Sub BuildSimulatorMap(ByVal ws As Worksheet)
+    Dim item As Shape, names As Variant, captions As Variant, i As Long
+    Dim keys As Variant
+
+    ' The machine panels use point coordinates; the byte grids use worksheet cells.
+    For Each item In ws.Shapes
+        item.Placement = xlFreeFloating
+        If item.Name <> "img_Logo" Then item.Top = item.Top + BODY_SHIFT
+    Next item
+    ws.Rows("1:53").RowHeight = 16
+    ws.Rows("1:" & HEADER_ROWS).RowHeight = 17
+
+    Place ws.Shapes("img_Logo"), 20, 5, 31, 31
+    Place ws.Shapes("lbl_Title"), 62, 5, 285, 30
+    UI_SetText "lbl_Title", "BYTE BAKERS   /   Simulator"
+    Place ws.Shapes("lbl_Clock"), 21, 39, MAP_WIDTH, 25
+    ws.Shapes("lbl_Clock").TextFrame2.TextRange.ParagraphFormat.Alignment = msoAlignLeft
+    names = Array("Step", "Run", "Pause", "Reset", "Demo", "Present")
+    For i = 0 To UBound(names)
+        Place ws.Shapes("btn_" & names(i)), 360 + 83 * i, 7, 76, 27
+    Next i
+    names = Array("Slow", "Normal", "Fast", "Instant")
+    For i = 0 To UBound(names)
+        Place ws.Shapes("spd_" & names(i)), 879 + 69 * i, 7, 63, 27
+    Next i
+    ' F1-F6 and E1-E3 keep their existing identities and phase logic.
+    For i = 1 To 6
+        Place ws.Shapes("tl_F" & i), 21 + (i - 1) * 37, 67, 32, 20
+    Next i
+    For i = 1 To 3
+        Place ws.Shapes("tl_E" & i), 252 + (i - 1) * 37, 67, 32, 20
+    Next i
+    Place ws.Shapes("phs_Now"), 374, 67, 90, 20
+    Card ws, "map_step", 479, 66, 839, 22, "Press STEP to follow the first transfer.", CLR_SURFACE
+    names = Array("CPU", "Cache", "RAM", "VMem", "IO", "Programs", "Log", "ISA")
+    captions = Array("Processor", "Cache lines", "Physical RAM", "Virtual memory", "Input / Output", "Programs", "Log", "ISA")
+    For i = 0 To UBound(names)
+        LinkCard ws, "map_nav_" & names(i), 21 + 106 * i, 91, 98, 19, CStr(captions(i)), "NavigateSimulatorMap"
+    Next i
+    Card ws, "map_focus", 878, 91, 439, 19, "Select a component to inspect it.", CLR_SURFACE
+
+    UI_SetText "hdr_MEM", "MMU / MEMORY"
+    ws.Shapes("hdr_MEM").Width = 132
+    UI_SetText "hdr_CTRL", "TRANSFER DETAILS"
+    ws.Shapes("hdr_CTRL").Width = 158
+    UI_SetText "mini_title", "RAM overview  /  Select Physical RAM above for all 256 bytes"
+    ' Place the hierarchy above the existing frame overview.
+    Place ws.Shapes("mini_title"), 699, 289, 587, 19
+    For i = 0 To NUM_FRAMES - 1
+        ws.Shapes("mini_" & i).Top = 311 + (i \ 4) * 54
+        ws.Shapes("mini_" & i).Height = 45
+    Next i
+    Place ws.Shapes("mini_info"), 698, 421, 390, 26
+    LinkCard ws, "map_policy_FIFO", 1095, 421, 94, 26, "FIFO", "SetSimulatorReplacementPolicy"
+    LinkCard ws, "map_policy_LRU", 1199, 421, 94, 26, "LRU", "SetSimulatorReplacementPolicy"
+    MapNode ws, "MMU", 698, 180, 130, "MMU", "9-bit VA to 8-bit PA"
+    MapNode ws, "L1I", 856, 153, 106, "L1I / 8 B", "Instructions"
+    MapNode ws, "L1D", 856, 207, 106, "L1D / 8 B", "Data"
+    MapNode ws, "L2", 1001, 180, 109, "L2 / 32 B", "Shared cache"
+    MapNode ws, "MappedIO", 698, 234, 130, "Mapped I/O", "P15 / F7, uncached"
+    MapWire ws, "mapped_io", 763, 222, 763, 234
+    MapNode ws, "RAM", 1153, 180, 140, "RAM", "256 bytes"
+    MapNode ws, "Swap", 1153, 234, 140, "VMem / swap", "512 bytes"
+    MapWire ws, "l1_branch", 828, 201, 840, 201, False
+    MapWire ws, "l1_top", 840, 201, 840, 174, False
+    MapWire ws, "l1_bottom", 840, 201, 840, 228, False
+    MapWire ws, "l1i", 840, 174, 856, 174
+    MapWire ws, "l1d", 840, 228, 856, 228
+    MapWire ws, "l1i_out", 962, 174, 980, 174, False
+    MapWire ws, "l1d_out", 962, 228, 980, 228, False
+    MapWire ws, "l2_top", 980, 174, 980, 201, False
+    MapWire ws, "l2_bottom", 980, 228, 980, 201, False
+    MapWire ws, "l2_in", 980, 201, 1001, 201
+    MapWire ws, "cache_ram", 1110, 201, 1153, 201
+    MapWire ws, "swap_ram", 1223, 234, 1223, 222
+    MapJunction ws, "l1", 840, 201
+    MapJunction ws, "l2", 980, 201
+    BuildVirtualAddressPath ws
+
+    Card ws, "map_lanes", 698, 518, 600, 46, "", CLR_BG
+    Card ws, "map_memory", 698, 573, 600, 46, "", CLR_BG
+    Card ws, "map_signals", 698, 628, 600, 38, "", CLR_BG
+    LinkCard ws, "map_collision", 698, 681, 174, 23, "Bus collision demo", "ExplainSimulatorCollision"
+    keys = Array("idle", "active", "load", "hit", "miss", "fault")
+    For i = 0 To UBound(keys)
+        ws.Shapes("leg_sw_" & keys(i)).Top = 717
+        ws.Shapes("leg_" & keys(i)).Top = 714
+    Next i
+    Place ws.Shapes("lbl_Speed"), 698, 744, 200, 22
+    Place ws.Shapes("scr_Speed"), 906, 747, 382, 14
+    UI_SetText "hdr_IO", "INPUT / OUTPUT"
+    Card ws, "map_output_label", 468, 509, 178, 18, "OUTPUT  /  LCD", CLR_BG
+    MapWire ws, "io_boundary", 454, 525, 454, 802, False
+
+    keys = Array("AX", "BX", "CX", "DX", "PC", "IR", "MAR", "MDR", "PADDR", "TA", "TB", "ALU")
+    For i = 0 To UBound(keys)
+        ws.Shapes(PFX_REG & keys(i)).OnAction = "InspectSimulatorComponent"
+    Next i
+    keys = Array("INT_ADDR", "ADDR", "INT_DATA", "DATA")
+    For i = 0 To UBound(keys)
+        ws.Shapes(PFX_WIRE & keys(i)).OnAction = "InspectSimulatorComponent"
+    Next i
+    BuildAluMap ws
+    BuildRegisterConnections ws
+    GroupControlSignals ws
+    lastRoute = vbNullString
+End Sub
+
+Private Sub BuildVirtualAddressPath(ByVal ws As Worksheet)
+    Dim mar As Shape, y As Single
+    Set mar = ws.Shapes(PFX_REG & "MAR")
+    y = mar.Top + mar.Height / 2
+    Card ws, "map_va_label", 516, 149, 143, 17, "MAR -> MMU / VA [9]", CLR_SURFACE
+    MapWire ws, "mar_out", mar.Left + mar.Width, y, 294, y, False
+    MapWire ws, "mar_up", 294, y, 294, 170, False
+    MapWire ws, "virtual_addr", 294, 170, 656, 170, False
+    MapWire ws, "mmu_down", 656, 170, 656, 201, False
+    MapWire ws, "mmu_out_cpu", 656, 201, 660, 201, False
+    MapWire ws, "mmu_gap", 660, 201, 680, 201, False
+    MapWire ws, "mmu_in", 680, 201, 698, 201
+End Sub
+
+Private Sub BuildAluMap(ByVal ws As Worksheet)
+    Place ws.Shapes(PFX_REG & "TA"), 368, 207, 48, 26
+    Place ws.Shapes(PFX_BUF & "TA"), 418, 211, 14, 17
+    Place ws.Shapes(PFX_REG & "TB"), 434, 207, 48, 26
+    Place ws.Shapes(PFX_BUF & "TB"), 484, 211, 14, 17
+    Place ws.Shapes(PFX_REG & "ALU"), 373, 259, 101, 34
+    Place ws.Shapes(PFX_BUF & "ALU"), 478, 267, 18, 18
+    With ws.Shapes(PFX_REG & "ALU")
+        .AutoShapeType = msoShapeChevron
+        .Line.Visible = msoTrue
+        .Line.ForeColor.RGB = CLR_BORDER
+        .TextFrame2.MarginLeft = 9
+        .TextFrame2.MarginRight = 9
+    End With
+    MapWire ws, "operand_a", 394, 233, 397, 259
+    MapWire ws, "operand_b", 457, 233, 449, 259
+    MapWire ws, "alu_flags", 425, 293, 421, 313
+End Sub
+
+Private Sub BuildRegisterConnections(ByVal ws As Worksheet)
+    Dim key As Variant, item As Shape, y As Single, topPort As Single, busY As Single
+    For Each key In Array("AX", "BX", "CX", "DX")
+        Set item = ws.Shapes(PFX_BUF & key)
+        y = item.Top + item.Height / 2
+        If topPort = 0 Then topPort = y
+        MapWire ws, "reg_" & key, item.Left + item.Width, y, 140, y, False
+    Next key
+    busY = ws.Shapes(PFX_WIRE & "INT_DATA").Top
+    MapWire ws, "register_data", 140, topPort, 140, busY, False
+    MapJunction ws, "register_data", 140, busY
+End Sub
+
+Private Sub GroupControlSignals(ByVal ws As Worksheet)
+    Dim groups As Variant, titles As Variant, bits As Variant, i As Long, j As Long, x As Single
+    groups = Array(Array(0, 1, 2, 3, 4, 5, 6, 7), Array(8, 9, 10, 11, 12, 13, 14, 15), _
+                   Array(16, 17, 18, 19, 26), Array(20, 21, 22, 23, 24, 25))
+    titles = Array("Fetch / address", "Registers", "ALU / FLAGS", "Memory / I/O")
+    Place ws.Shapes(PFX_SIG & "CLK"), 207, 430, 32, 12
+    For i = 0 To UBound(groups)
+        x = 29 + i * 151
+        Card ws, "map_signal_group_" & i, x, 443, 141, 11, CStr(titles(i)), CLR_BG
+        With ws.Shapes("map_signal_group_" & i).TextFrame2
+            .MarginTop = 0
+            .MarginBottom = 0
+            .TextRange.Font.Size = 9
+        End With
+        bits = groups(i)
+        For j = 0 To UBound(bits)
+            Place ws.Shapes(PFX_SIG & SignalName(CInt(bits(j)))), x + (j Mod 4) * 34, 455 + (j \ 4) * 12, 31, 11
+        Next j
+    Next i
+End Sub
+
+Public Sub ExplainSimulatorCollision()
+    Dim cw As Long, description As String
+    If RunFlag Then Exit Sub
+    cw = SIG_EN_AX Or SIG_EN_BX
+    description = ValidateControlWord(cw)
+    If Len(description) = 0 Then Exit Sub
+    UI_ShowCollision PFX_BUF & "AX", PFX_BUF & "BX", PFX_WIRE & "INT_DATA"
+    UI_SetFill PFX_WIRE & "INT_DATA", CLR_FAULT
+    UI_SetText "map_signals", "INT_DATA contention  /  " & description
+    UI_SetText "map_focus", "Demo  /  Two sources enabled on INT_DATA: AX and BX."
+    lastRoute = vbNullString
+End Sub
+
+Private Sub Place(ByVal item As Shape, ByVal x As Single, ByVal y As Single, ByVal w As Single, ByVal h As Single)
+    item.Placement = xlFreeFloating
+    item.Left = x
+    item.Top = y
+    item.Width = w
+    item.Height = h
+End Sub
+
+Private Function Card(ByVal ws As Worksheet, ByVal name As String, ByVal x As Single, ByVal y As Single, _
+        ByVal w As Single, ByVal h As Single, ByVal caption As String, ByVal color As Long) As Shape
+    Set Card = UI_AddBox(ws, name, x, y, w, h, caption, color)
+    With Card
+        .Placement = xlFreeFloating
+        .TextFrame2.TextRange.Font.Name = "Consolas"
+        .TextFrame2.TextRange.Font.Size = 10
+        .TextFrame2.TextRange.Font.Fill.ForeColor.RGB = CLR_TEXT
+        .TextFrame2.TextRange.ParagraphFormat.Alignment = msoAlignLeft
+        .TextFrame2.MarginTop = 2
+        .TextFrame2.MarginBottom = 2
+        .TextFrame2.MarginLeft = 6
+    End With
+End Function
+
+Private Sub LinkCard(ByVal ws As Worksheet, ByVal name As String, ByVal x As Single, ByVal y As Single, _
+        ByVal w As Single, ByVal h As Single, ByVal caption As String, ByVal macro As String)
+    Dim item As Shape
+    Set item = Card(ws, name, x, y, w, h, caption, CLR_SURFACE)
+    item.OnAction = macro
+    item.TextFrame2.TextRange.ParagraphFormat.Alignment = msoAlignCenter
+End Sub
+
+Private Sub MapNode(ByVal ws As Worksheet, ByVal key As String, ByVal x As Single, ByVal y As Single, _
+        ByVal w As Single, ByVal caption As String, ByVal detail As String)
+    LinkCard ws, "map_node_" & key, x, y, w, 42, caption & vbLf & detail, "InspectSimulatorComponent"
+    With ws.Shapes("map_node_" & key).Line
+        .Visible = msoTrue
+        .ForeColor.RGB = CLR_BORDER
+    End With
+End Sub
+
+Private Sub MapWire(ByVal ws As Worksheet, ByVal key As String, ByVal x1 As Single, ByVal y1 As Single, _
+        ByVal x2 As Single, ByVal y2 As Single, Optional ByVal arrow As Boolean = True)
+    Dim item As Shape
+    Set item = UI_AddWire(ws, "map_connection_" & key, x1, y1, x2, y2, 1.25)
+    item.Placement = xlFreeFloating
+    If arrow Then item.Line.EndArrowheadStyle = msoArrowheadTriangle
+End Sub
+
+Private Sub MapJunction(ByVal ws As Worksheet, ByVal key As String, ByVal x As Single, ByVal y As Single)
+    With ws.Shapes.AddShape(msoShapeOval, x - 2, y - 2, 4, 4)
+        .Name = "map_junction_" & key
+        .Placement = xlFreeFloating
+        .Fill.ForeColor.RGB = CLR_LOAD
+        .Line.Visible = msoFalse
+    End With
+End Sub
+
+Public Sub FreezeSimulatorHeader()
+    With ActiveWindow
+        .FreezePanes = False
+        .ScrollRow = 1
+        .ScrollColumn = 1
+        .SplitColumn = 0
+        .SplitRow = HEADER_ROWS
+        .FreezePanes = True
+        .Panes(.Panes.Count).ScrollRow = HEADER_ROWS + 1
+    End With
+End Sub
+
+Public Sub NavigateSimulatorMap(Optional ByVal target As String = "")
+    Dim row As Long
+    If Len(target) = 0 Then
+        If TypeName(Application.Caller) <> "String" Then Exit Sub
+        target = Replace(CStr(Application.Caller), "map_nav_", "")
+    End If
+    Select Case target
+        Case "Programs": ThisWorkbook.Worksheets(SH_PROG).Activate: Exit Sub
+        Case "Log": ThisWorkbook.Worksheets(SH_LOG).Activate: Exit Sub
+        Case "ISA": ThisWorkbook.Worksheets(SH_ISA).Activate: Exit Sub
+        Case "IO": row = 31
+        Case "Cache", "RAM", "VMem": row = SimulatorMemorySectionRow(target)
+        Case Else: row = HEADER_ROWS + 1
+    End Select
+    ActiveWindow.Panes(ActiveWindow.Panes.Count).ScrollRow = row
+End Sub
+
+Public Sub InspectSimulatorComponent()
+    Dim key As String, detail As String, vaddr As Integer, paddr As Integer, value As Integer, target As String
+    If TypeName(Application.Caller) <> "String" Then Exit Sub
+    key = CStr(Application.Caller)
+    key = Replace(Replace(Replace(key, "map_node_", ""), PFX_REG, ""), PFX_WIRE, "")
+    Select Case key
+        Case "AX", "BX", "CX", "DX": detail = key & " = " & MapHex(GetReg(InStr(1, "ABCD", Left$(key, 1)) - 1), 2)
+        Case "PC": detail = "PC = " & MapHex(CPU.PC, 3) & "  /  Next instruction address"
+        Case "IR": detail = "IR = " & MapHex(CPU.IR, 4) & "  /  Instruction word"
+        Case "MAR": detail = "MAR = " & MapHex(CPU.MAR, 3) & "  /  Virtual address"
+        Case "MDR": detail = "MDR = " & MapHex(CPU.MDR, 2) & "  /  Memory data"
+        Case "PADDR": detail = "PADDR = " & MapHex(CPU.PADDR, 2) & "  /  Physical address"
+        Case "ALU", "TA", "TB": detail = "ALU operands   TA " & MapHex(CPU.TA, 2) & "   TB " & MapHex(CPU.TB, 2)
+        Case "INT_ADDR": detail = "INT_ADDR  /  " & MapHex(Bus.IntAddr, 3) & "  /  9 bits"
+        Case "ADDR": detail = "ADDR  /  " & MapHex(Bus.ExtAddr, 2) & "  /  8 bits"
+        Case "INT_DATA", "DATA"
+            value = HIGH_Z
+            If Bus.Internal = (key = "INT_DATA") Then value = Bus.Data
+            detail = key & "  /  " & MapHex(value, 2) & "  /  8 bits"
+        Case "MMU", "Swap", "MappedIO"
+            NavigateSimulatorMap "VMem"
+            If ReadSimulatorMemoryAccess(vaddr, paddr, value, target) Then
+                detail = "MMU  /  Last access " & MapHex(vaddr, 3) & " -> " & MapHex(paddr, 2) & "  /  " & target
+            Else
+                detail = "MMU  /  Select a virtual page to inspect its mapping."
+            End If
+        Case "RAM"
+            NavigateSimulatorMap "RAM"
+            detail = "RAM  /  8 frames x 32 bytes"
+        Case "L1I", "L1D", "L2"
+            NavigateSimulatorMap "Cache"
+            detail = key & "  /  Live tags, line bytes and hit/miss counters"
+    End Select
+    UI_SetText "map_focus", detail
+End Sub
+
+Public Sub SetSimulatorReplacementPolicy()
+    If RunFlag Or TypeName(Application.Caller) <> "String" Then Exit Sub
+    Select Case CStr(Application.Caller)
+        Case "map_policy_FIFO": SetPolicyFIFO
+        Case "map_policy_LRU": SetPolicyLRU
+        Case Else: Exit Sub
+    End Select
+    RefreshMemoryPanel
+    RefreshSimulatorMap
+End Sub
+
+Public Sub RefreshSimulatorMap()
+    Dim ws As Worksheet, brief As String, stepText As String, lanes As String, memoryText As String, fault As String
+    Dim vaddr As Integer, paddr As Integer, value As Integer, internalData As Integer, externalData As Integer
+    Dim target As String, sourceNode As String, receiver As String, stepId As String
+    Dim item As Shape, key As Variant
+
+    Set ws = ThisWorkbook.Worksheets(SH_SIM)
+    On Error Resume Next
+    Set item = ws.Shapes("map_step")
+    On Error GoTo 0
+    If item Is Nothing Then Exit Sub
+
+    UI_SetFill "map_policy_FIFO", IIf(ReplacePolicy = POLICY_FIFO, CLR_LOAD, CLR_SURFACE)
+    UI_SetFill "map_policy_LRU", IIf(ReplacePolicy = POLICY_LRU, CLR_LOAD, CLR_SURFACE)
+    internalData = HIGH_Z: externalData = HIGH_Z
+    If Bus.Internal Then internalData = Bus.Data Else externalData = Bus.Data
+    lanes = "INT_ADDR [9] " & MapHex(Bus.IntAddr, 3) & "    ADDR [8] " & MapHex(Bus.ExtAddr, 2) & vbLf & _
+        "INT_DATA [8] " & MapHex(internalData, 2) & "    DATA [8] " & MapHex(externalData, 2)
+    UI_SetText "map_lanes", lanes
+    fault = SimulatorPageFaultText()
+    memoryText = "MMU / cache / RAM  |  Waiting for a memory access."
+    If ReadSimulatorMemoryAccess(vaddr, paddr, value, target) Then
+        memoryText = "MMU  VPN " & (vaddr \ PAGE_SIZE) & " + " & (vaddr Mod PAGE_SIZE) & " -> PFN " & (paddr \ PAGE_SIZE) & _
+            "  |  " & MapHex(vaddr, 3) & " -> " & MapHex(paddr, 2) & "  |  " & target & "  " & MapHex(value, 2)
+    End If
+    If Len(fault) > 0 Then memoryText = memoryText & vbLf & fault
+    UI_SetText "map_memory", memoryText
+    UI_SetText "map_signals", "Control signals  /  " & ActiveSignals(Bus.Ctrl)
+    stepText = CurrentTransferText()
+    brief = DescribeMapStep(stepText)
+    If Len(fault) > 0 Then brief = brief & "  |  Page fault serviced"
+    UI_SetText "map_step", brief
+
+    stepId = Clock & ":" & stepText & ":" & lanes & ":" & target & ":" & fault
+    If lastRoute = stepId Then Exit Sub
+    lastRoute = stepId
+    ClearMapRoutes ws
+    If InStr(1, CurrentMicroText(), "FAULT", vbTextCompare) = 1 Then
+        ShowMapFault stepText
+        Exit Sub
+    End If
+
+    For Each key In Array("MMU", "L1I", "L1D", "L2", "RAM", "Swap", "MappedIO")
+        UI_SetFill "map_node_" & key, CLR_SURFACE
+    Next key
+    If Bus.IntAddr <> HIGH_Z Then DrawMapRoute "address_internal", DriverShape(Bus.Ctrl), ReceiverShape(Bus.Ctrl), "INT_ADDR", CLR_ACTIVE
+    If Bus.ExtAddr <> HIGH_Z And Len(target) > 0 Then
+        ShowMapAddressPath ws, target
+    End If
+    If Bus.Data <> HIGH_Z Then
+        sourceNode = DriverShape(Bus.Ctrl)
+        receiver = ReceiverShape(Bus.Ctrl)
+        If bus.ExtAddr <> HIGH_Z And Len(Target) > 0 Then
+            If Target = "I/O" Then Target = "MappedIO"
+            If bus.DataDriver = "MEM" Then sourceNode = "map_node_" & Target
+            If (bus.Ctrl And SIG_MEM_W) <> 0 Then receiver = "map_node_" & Target
+        End If
+        DrawMapRoute "data", sourceNode, receiver, IIf(bus.Internal, "INT_DATA", "DATA"), CLR_ACTIVE
+        If (Bus.Ctrl And SIG_EN_KBD) <> 0 And Bus.Data <> 0 Then
+            DrawMapRoute "keyboard", PFX_KBD & "q" & ((RAM(KBD_HEAD) + IO_BUF_SIZE - 1) Mod IO_BUF_SIZE), _
+                sourceNode, vbNullString, CLR_LOAD
+        End If
+        If (Bus.Ctrl And SIG_LD_LCD) <> 0 Then
+            DrawMapRoute "lcd", receiver, "lcd_c" & ((RAM(LCD_CURSOR) + IO_BUF_SIZE - IIf(Bus.Data = 8, 0, 1)) Mod IO_BUF_SIZE), _
+                vbNullString, CLR_LOAD
+        End If
+    End If
+    If (Bus.Ctrl And SIG_LD_FLAGS) <> 0 Then DrawMapRoute "flags", PFX_REG & "ALU", "flg_ZF", vbNullString, CLR_LOAD
+    If Len(fault) > 0 Then
+        UI_SetFill "map_node_Swap", CLR_LOAD
+        DrawMapRoute "page_reload", "map_node_Swap", "map_node_RAM", vbNullString, CLR_LOAD
+    End If
+End Sub
+
+Private Sub ShowMapAddressPath(ByVal ws As Worksheet, ByVal Target As String)
+    Dim instruction As Boolean
+    UI_SetFill "map_node_MMU", CLR_LOAD
+    LightMapWires ws, "mar_out", "mar_up", "virtual_addr", "mmu_down", "mmu_out_cpu", "mmu_gap", "mmu_in"
+    If Target = "I/O" Then
+        LightMapWires ws, "mapped_io"
+        UI_SetFill "map_node_MappedIO", CLR_LOAD
+        Exit Sub
+    End If
+
+    instruction = (SimulatorMemoryAccessKind() = "FETCH")
+    LightMapWires ws, "l1_branch"
+    If instruction Then
+        LightMapWires ws, "l1_top", "l1i"
+    Else
+        LightMapWires ws, "l1_bottom", "l1d"
+    End If
+    If Target = "L2" Or Target = "RAM" Then
+        If instruction Then
+            LightMapWires ws, "l1i_out", "l2_top"
+        Else
+            LightMapWires ws, "l1d_out", "l2_bottom"
+        End If
+        LightMapWires ws, "l2_in"
+    End If
+    If Target = "RAM" Then LightMapWires ws, "cache_ram"
+    UI_SetFill "map_node_" & Target, IIf(Target = "RAM", CLR_LOAD, CLR_HIT)
+End Sub
+
+Private Sub LightMapWires(ByVal ws As Worksheet, ParamArray keys() As Variant)
+    Dim key As Variant, wire As Shape, highlight As Shape
+    For Each key In keys
+        Set wire = ws.Shapes("map_connection_" & key)
+        Set highlight = wire.Duplicate
+        highlight.Name = ROUTE_PREFIX & "address_" & key
+        highlight.Left = wire.Left
+        highlight.Top = wire.Top
+        highlight.Line.ForeColor.RGB = CLR_LOAD
+        highlight.Line.Weight = 2
+    Next key
+End Sub
+
+Private Function DescribeMapStep(ByVal transfer As String) As String
+    Dim suffix As String
+    If Len(transfer) = 0 Then
+        DescribeMapStep = "Press STEP to follow the first transfer."
+        Exit Function
+    End If
+    If InStr(1, CurrentMicroText(), "FAULT", vbTextCompare) = 1 Then
+        DescribeMapStep = "FAULT  /  " & transfer
+        Exit Function
+    End If
+    Select Case CompletedMicroStep()
+        Case 1: suffix = "Copy the instruction address to MAR."
+        Case 2: suffix = "Read the high byte of the instruction."
+        Case 3: suffix = "Latch the high byte in IR and advance PC."
+        Case 4: suffix = "Copy the address of the second byte to MAR."
+        Case 5: suffix = "Read the low byte of the instruction."
+        Case 6: suffix = "Latch the low byte, advance PC and decode."
+        Case Else
+            If (Bus.Ctrl And SIG_EN_IR_A) <> 0 And (Bus.Ctrl And SIG_LD_MAR) <> 0 Then suffix = "Use the address encoded in IR."
+            If (Bus.Ctrl And SIG_MEM_R) <> 0 Then suffix = "Read through the MMU and memory hierarchy."
+            If (Bus.Ctrl And SIG_EN_MDR) <> 0 And CurrentPhaseText() = "WRITEBACK" Then suffix = "Latch the memory byte in the destination register."
+            If (Bus.Ctrl And SIG_LD_TA) <> 0 Then suffix = "Latch the first ALU operand."
+            If (Bus.Ctrl And SIG_LD_TB) <> 0 Then suffix = "Latch the second ALU operand."
+            If (Bus.Ctrl And SIG_LD_FLAGS) <> 0 Then suffix = "Update FLAGS from the ALU result."
+            If (Bus.Ctrl And SIG_MEM_W) <> 0 Then suffix = "Write the byte to physical memory."
+            If (Bus.Ctrl And SIG_IO_R) <> 0 Then suffix = "Read the head of the keyboard queue."
+            If (Bus.Ctrl And SIG_IO_W) <> 0 Then suffix = "Write the byte to the LCD."
+            If (Bus.Ctrl And (SIG_IO_R Or SIG_IO_W)) <> 0 And Bus.Data >= 32 And Bus.Data <= 126 Then
+                suffix = suffix & " ASCII '" & Chr$(Bus.Data) & "'."
+            End If
+    End Select
+    DescribeMapStep = transfer
+    If Bus.Data <> HIGH_Z Then DescribeMapStep = DescribeMapStep & "  /  " & MapHex(Bus.Data, 2)
+    If Bus.IntAddr <> HIGH_Z Then DescribeMapStep = DescribeMapStep & "  /  " & MapHex(Bus.IntAddr, 3)
+    If Len(suffix) > 0 Then DescribeMapStep = DescribeMapStep & "  /  " & suffix
+End Function
+
+Private Function ActiveSignals(ByVal cw As Long) As String
+    Dim bit As Integer
+    For bit = 0 To NUM_SIGNALS - 1
+        If (cw And CLng(2 ^ bit)) <> 0 Then
+            If Len(ActiveSignals) > 0 Then ActiveSignals = ActiveSignals & "  "
+            ActiveSignals = ActiveSignals & SignalName(bit)
+        End If
+    Next bit
+    If Len(ActiveSignals) = 0 Then ActiveSignals = "idle"
+End Function
+
+Private Sub ShowMapFault(ByVal message As String)
+    UI_SetText "map_signals", message
+    If InStr(1, message, "INT_ADDR", vbTextCompare) > 0 Then UI_SetFill PFX_WIRE & "INT_ADDR", CLR_FAULT
+    If InStr(1, message, "INT_DATA", vbTextCompare) > 0 Then UI_SetFill PFX_WIRE & "INT_DATA", CLR_FAULT
+End Sub
+
+Private Sub ClearMapRoutes(ByVal ws As Worksheet)
+    Dim i As Long, name As String
+    For i = ws.Shapes.Count To 1 Step -1
+        name = ws.Shapes(i).Name
+        If Left$(name, Len(ROUTE_PREFIX)) = ROUTE_PREFIX Or name = "anim_arrow" Or name = "anim_arrow2" Then ws.Shapes(i).Delete
+    Next i
+End Sub
+
+Private Sub DrawMapRoute(ByVal name As String, ByVal source As String, ByVal destination As String, _
+        ByVal lane As String, ByVal color As Long)
+    Dim item As Shape, wire As String
+    If Len(source) = 0 Or Len(destination) = 0 Then Exit Sub
+    If Len(lane) > 0 Then wire = PFX_WIRE & lane
+    Set item = UI_ShowArrow("map_" & name, source, destination, wire, color)
+    If Not item Is Nothing Then item.Line.DashStyle = msoLineSolid
+End Sub
+
+Private Function MapHex(ByVal value As Long, ByVal digits As Integer) As String
+    If value = HIGH_Z Then
+        MapHex = "High-Z"
+    Else
+        MapHex = Right$(String$(digits, "0") & Hex$(value), digits) & "h"
+    End If
+End Function

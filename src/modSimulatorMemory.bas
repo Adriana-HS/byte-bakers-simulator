@@ -6,11 +6,18 @@ Private Const RAM_TITLE As Long = 54
 Private Const RAM_FIRST As Long = 57
 Private Const FRAME_STRIDE As Long = 7
 Private Const FRAME_COLS As Long = 8
+Private Const RAM_INSPECT As Long = RAM_FIRST - 1
 Private Const SWAP_TITLE As Long = 86
 Private Const SWAP_FIRST As Long = 89
 Private Const SWAP_COL As Long = 6
 Private Const SWAP_COLS As Long = 16
 Private Const LAST_COL As Long = 21
+Private Const CACHE_TITLE As Long = 123
+Private Const CACHE_HEADER As Long = 125
+Private Const CACHE_FIRST As Long = 126
+Private Const CACHE_BYTES As Long = 6
+Private Const CACHE_LAST As Long = CACHE_FIRST + 1 + L2_LINES
+Private Const STATS_FIRST As Long = 15
 
 Private shownRam(0 To RAM_SIZE - 1) As Integer
 Private shownSwap(0 To VMEM_SIZE - 1) As Integer
@@ -23,17 +30,62 @@ Private paintedPage As Integer
 Private paintedRam As Long            ' Address + 1; 0 means no byte highlighted.
 Private paintedSwap As Long
 Private shownAccess As String
+Private inspectedRam As Long          ' Address + 1; 0 means no byte inspected.
+Private shownRamInspector As String
 Private accessPending As Boolean
 Private accessVirtual As Integer
 Private accessPhysical As Integer
 Private accessValue As Integer
 Private accessKind As String
 Private accessTarget As String
+Private faultClock As Long
+Private faultDescription As String
 
 Public Sub ResetSimulatorMemoryView()
     selectedPage = 0
+    inspectedRam = 0
     accessPending = False
+    faultDescription = vbNullString
 End Sub
+
+Public Function SimulatorMemorySectionRow(ByVal section As String) As Long
+    Select Case section
+        Case "RAM": SimulatorMemorySectionRow = RAM_TITLE
+        Case "VMem": SimulatorMemorySectionRow = SWAP_TITLE
+        Case "Cache": SimulatorMemorySectionRow = CACHE_TITLE
+    End Select
+End Function
+
+Public Function SimulatorMemoryAccessKind() As String
+    If accessPending Then SimulatorMemoryAccessKind = accessKind
+End Function
+
+Public Function ReadSimulatorMemoryAccess(ByRef vaddr As Integer, ByRef paddr As Integer, _
+        ByRef value As Integer, ByRef target As String) As Boolean
+    If Not accessPending Then Exit Function
+    vaddr = accessVirtual
+    paddr = accessPhysical
+    value = accessValue
+    target = accessTarget
+    ReadSimulatorMemoryAccess = True
+End Function
+
+Public Sub RecordSimulatorPageFault(ByVal vpn As Integer, ByVal pfn As Integer, _
+        ByVal victim As Integer, ByVal wroteBack As Boolean)
+    faultClock = Clock
+    faultDescription = "Reload P" & vpn & " -> F" & pfn & "; resume access."
+    If victim >= 0 Then
+        If wroteBack Then
+            faultDescription = "Write back dirty P" & victim & " to swap. " & faultDescription
+        Else
+            faultDescription = "Evict P" & victim & ". " & faultDescription
+        End If
+    End If
+End Sub
+
+Public Function SimulatorPageFaultText() As String
+    If faultClock = Clock Then SimulatorPageFaultText = faultDescription
+End Function
 
 Public Sub RecordSimulatorMemoryAccess(ByVal vaddr As Integer, ByVal paddr As Integer, _
         ByVal value As Integer, ByVal operation As String, ByVal target As String)
@@ -107,6 +159,8 @@ Public Sub RefreshSimulatorMemory()
         If swapMark > 0 Then SwapCell(ws, swapMark - 1).Interior.Color = CLR_ACTIVE
         paintedSwap = swapMark
     End If
+    PaintRamInspector ws
+    PaintCacheDetails ws
     rendered = True
     Application.EnableEvents = eventsWereEnabled
     Exit Sub
@@ -122,10 +176,33 @@ End Sub
 Public Sub OnSimulatorMemorySelection(ByVal Target As Range)
     If Not rendered Then Exit Sub
     If Target.CountLarge <> 1 Then Exit Sub
-    If Intersect(Target, Target.Worksheet.Range("A89:E120")) Is Nothing Then Exit Sub
+    Dim ws As Worksheet, grid As Range, pageLabelsArea As Range
+    Dim pfn As Integer, vpn As Integer, detail As String
+    Set ws = Target.Worksheet
+    Set pageLabelsArea = ws.Cells(SWAP_FIRST, 1).Resize(NUM_VPAGES * 2, SWAP_COL - 1)
+    If Not Intersect(Target, pageLabelsArea) Is Nothing Then
+        vpn = (Target.Row - SWAP_FIRST) \ 2
+        selectedPage = vpn + 1
+        pfn = SelectedFrameNumber()
+        detail = "P" & vpn & " / VA " & HexLabel(vpn * PAGE_SIZE, 3)
+        If pfn >= 0 Then
+            detail = detail & " -> PA " & HexLabel(pfn * PAGE_SIZE, 2) & " / F" & pfn
+        Else
+            detail = detail & " / absent"
+        End If
+        UI_SetText "map_focus", detail
+        RefreshSimulatorMemory
+        Exit Sub
+    End If
 
-    selectedPage = (Target.Row - SWAP_FIRST) \ 2 + 1
-    RefreshSimulatorMemory
+    For pfn = 0 To NUM_FRAMES - 1
+        Set grid = RamGrid(ws, pfn)
+        If Not Intersect(Target, grid) Is Nothing Then
+            inspectedRam = 1 + pfn * PAGE_SIZE + (Target.Row - grid.Row) * FRAME_COLS + Target.Column - grid.Column
+            RefreshSimulatorMemory
+            Exit Sub
+        End If
+    Next pfn
 End Sub
 
 Public Sub OnSimulatorMemoryEdit(ByVal Target As Range)
@@ -135,7 +212,7 @@ Public Sub OnSimulatorMemoryEdit(ByVal Target As Range)
     Dim eventsWereEnabled As Boolean
     If Not rendered Then Exit Sub
     Set ws = Target.Worksheet
-    Set edits = Intersect(Target, ws.Range(ws.Cells(RAM_TITLE, 1), ws.Cells(SWAP_FIRST + 2 * NUM_VPAGES - 1, LAST_COL)))
+    Set edits = Intersect(Target, ws.Range(ws.Cells(RAM_TITLE, 1), ws.Cells(CACHE_LAST, LAST_COL)))
     If edits Is Nothing Then Exit Sub
 
     eventsWereEnabled = Application.EnableEvents
@@ -193,7 +270,7 @@ Private Sub BuildMemoryGrids(ByVal ws As Worksheet)
     Dim headers As Variant, i As Long, frameRow As Long
     Dim area As Range
 
-    Set area = ws.Range(ws.Cells(RAM_TITLE, 1), ws.Cells(SWAP_FIRST + 2 * NUM_VPAGES - 1, LAST_COL))
+    Set area = ws.Range(ws.Cells(RAM_TITLE, 1), ws.Cells(CACHE_LAST, LAST_COL))
     With area
         .ClearContents
         .NumberFormat = "@"
@@ -207,6 +284,8 @@ Private Sub BuildMemoryGrids(ByVal ws As Worksheet)
 
     MemoryBand ws.Range(ws.Cells(RAM_TITLE, 1), ws.Cells(RAM_TITLE, LAST_COL)), "PHYSICAL RAM  |  256 bytes"
     MemoryBand ws.Range(ws.Cells(RAM_TITLE + 1, 1), ws.Cells(RAM_TITLE + 1, LAST_COL)), ""
+    MemoryBand ws.Cells(RAM_INSPECT, 1).Resize(1, LAST_COL), ""
+    shownRamInspector = vbNullString
     MemoryBand ws.Range(ws.Cells(SWAP_TITLE, 1), ws.Cells(SWAP_TITLE, LAST_COL)), "VIRTUAL MEMORY  |  512 bytes of backing store"
     MemoryBand ws.Range(ws.Cells(SWAP_TITLE + 1, 1), ws.Cells(SWAP_TITLE + 1, LAST_COL)), _
         "Select a page below to mark its frame. Edit hex in the selected data frame while paused."
@@ -244,12 +323,89 @@ Private Sub BuildMemoryGrids(ByVal ws As Worksheet)
             .Color = CLR_SURFACE
         End With
     Next vpn
+    BuildCacheDetails ws
     paintedFrame = 0
     paintedPage = 0
     paintedRam = 0
     paintedSwap = 0
     shownAccess = ""
     rendered = False
+End Sub
+
+Private Sub PaintRamInspector(ByVal ws As Worksheet)
+    Dim caption As String, addr As Long, value As Integer
+    caption = "Select a byte to see its hex, binary and decimal values."
+    If inspectedRam > 0 Then
+        addr = inspectedRam - 1
+        value = RAM(addr)
+        caption = "PA " & HexLabel(addr, 2) & "  |  HEX " & HexLabel(value, 2) & _
+            "  BIN " & Application.WorksheetFunction.Dec2Bin(value, DATA_BITS) & "  DEC " & value
+    End If
+    If caption <> shownRamInspector Then
+        ws.Cells(RAM_INSPECT, 1).Value2 = caption
+        shownRamInspector = caption
+    End If
+End Sub
+
+Private Sub BuildCacheDetails(ByVal ws As Worksheet)
+    Dim offset As Long
+    MemoryBand ws.Cells(CACHE_TITLE, 1).Resize(1, LAST_COL), "CACHE LINES  |  L1I instruction fetch  /  L1D data  /  L2 shared"
+    MemoryBand ws.cells(CACHE_TITLE + 1, 1).Resize(1, LAST_COL), "Physical byte offsets in hex. Highlight = byte served by the indicated cache on the last memory access."
+    ws.Cells(CACHE_HEADER, 1).Resize(1, 5).Value2 = Array("Line", "Valid", "Tag", "Base PA", "Last CLK")
+    For offset = 0 To LINE_SIZE - 1
+        ws.Cells(CACHE_HEADER, CACHE_BYTES + offset).Value2 = "+" & HexDigits(offset, 2)
+    Next offset
+    ws.Cells(CACHE_HEADER, 1).Resize(1, CACHE_BYTES + LINE_SIZE - 1).Interior.Color = CLR_SURFACE
+    ws.Cells(CACHE_HEADER, STATS_FIRST).Resize(1, 4).Value2 = Array("Cache", "Hits", "Misses", "Hit rate")
+    ws.Cells(CACHE_HEADER, STATS_FIRST).Resize(1, 4).Interior.Color = CLR_SURFACE
+    With ws.Cells(CACHE_FIRST, 1).Resize(CACHE_LAST - CACHE_FIRST + 1, CACHE_BYTES + LINE_SIZE - 1).Borders
+        .LineStyle = xlContinuous
+        .Color = CLR_BORDER
+    End With
+End Sub
+
+Private Sub PaintCacheDetails(ByVal ws As Worksheet)
+    Dim i As Integer
+    PaintCacheLine ws, CACHE_FIRST, "L1I", "L1I", L1I
+    PaintCacheLine ws, CACHE_FIRST + 1, "L1D", "L1D", L1D
+    For i = 0 To L2_LINES - 1
+        PaintCacheLine ws, CACHE_FIRST + 2 + i, "L2-" & i, "L2", L2(i)
+    Next i
+    PaintCacheStats ws, CACHE_FIRST, "L1I", Stats.L1IHit, Stats.L1IMiss
+    PaintCacheStats ws, CACHE_FIRST + 1, "L1D", Stats.L1DHit, Stats.L1DMiss
+    PaintCacheStats ws, CACHE_FIRST + 2, "L2", Stats.L2Hit, Stats.L2Miss
+    ws.Cells(CACHE_FIRST + 3, STATS_FIRST + 1).Value2 = Stats.PageFaults
+    ws.Cells(CACHE_FIRST + 3, STATS_FIRST).Value2 = "Faults"
+End Sub
+
+Private Sub PaintCacheLine(ByVal ws As Worksheet, ByVal row As Long, ByVal label As String, _
+        ByVal level As String, ByRef line As TCacheLine)
+    Dim values(1 To 1, 1 To CACHE_BYTES + LINE_SIZE - 1) As Variant
+    Dim offset As Long, Data As Range, base As Integer
+    values(1, 1) = label
+    values(1, 2) = IIf(line.Valid, "1", "0")
+    values(1, 3) = "--": values(1, 4) = "--": values(1, 5) = "--"
+    If line.Valid Then
+        base = line.Tag * LINE_SIZE
+        values(1, 3) = HexLabel(line.Tag, 2)
+        values(1, 4) = HexLabel(base, 2)
+        values(1, 5) = CStr(line.LastUse)
+    End If
+    For offset = 0 To LINE_SIZE - 1
+        values(1, CACHE_BYTES + offset) = IIf(line.Valid, HexDigits(line.Data(offset), 2), "--")
+    Next offset
+    ws.Cells(row, 1).Resize(1, CACHE_BYTES + LINE_SIZE - 1).Value2 = values
+    Set data = ws.Cells(row, CACHE_BYTES).Resize(1, LINE_SIZE)
+    Data.Interior.color = CLR_BG
+    If Not line.Valid Or Not accessPending Or accessTarget <> level Then Exit Sub
+    If accessPhysical \ LINE_SIZE = line.Tag Then
+        Data.cells(1, 1 + accessPhysical Mod LINE_SIZE).Interior.color = CLR_ACTIVE
+    End If
+End Sub
+
+Private Sub PaintCacheStats(ByVal ws As Worksheet, ByVal row As Long, ByVal label As String, _
+        ByVal hits As Long, ByVal misses As Long)
+    ws.Cells(row, STATS_FIRST).Resize(1, 4).Value2 = Array(label, hits, misses, RateText(hits, misses))
 End Sub
 
 Private Sub MemoryBand(ByVal area As Range, ByVal caption As String)
