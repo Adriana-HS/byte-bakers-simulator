@@ -53,7 +53,7 @@ Public Sub BuildSimulatorMap(ByVal ws As Worksheet)
     ws.Shapes("hdr_MEM").Width = 132
     UI_SetText "hdr_CTRL", "TRANSFER DETAILS"
     ws.Shapes("hdr_CTRL").Width = 158
-    UI_SetText "mini_title", "RAM frames / 8 x 32 B  |  Physical RAM shows the bytes"
+    UI_SetText "mini_title", "RAM frames / 8 x 32 B  |  Amber: active frame  /  Gray outline: selected"
     ' Place the hierarchy above the existing frame overview.
     Place ws.Shapes("mini_title"), 699, 289, 587, 19
     For i = 0 To NUM_FRAMES - 1
@@ -341,7 +341,7 @@ Public Sub RefreshSimulatorMap()
     Dim ws As Worksheet, brief As String, stepText As String, lanes As String, memoryText As String, fault As String
     Dim vaddr As Integer, paddr As Integer, value As Integer, internalData As Integer, externalData As Integer
     Dim target As String, sourceNode As String, receiver As String, stepId As String
-    Dim item As Shape, key As Variant
+    Dim item As Shape
     Dim dataX() As Single, dataY() As Single
 
     Set ws = ThisWorkbook.Worksheets(SH_SIM)
@@ -362,9 +362,11 @@ Public Sub RefreshSimulatorMap()
     If ReadSimulatorMemoryAccess(vaddr, paddr, value, target) Then
         memoryText = "MMU  VPN " & (vaddr \ PAGE_SIZE) & " + " & (vaddr Mod PAGE_SIZE) & " -> PFN " & (paddr \ PAGE_SIZE) & _
             "  |  " & MapHex(vaddr, 3) & " -> " & MapHex(paddr, 2) & "  |  " & target & "  " & MapHex(value, 2)
+        If Not SimulatorMemoryAccessIsCurrent() Then memoryText = "Last access  |  " & memoryText
     End If
     If Len(fault) > 0 Then memoryText = memoryText & vbLf & fault
     UI_SetText "map_memory", memoryText
+    RefreshMemoryNodeColors target, Len(fault) > 0
     UI_SetText "map_signals", "Control signals  /  " & ActiveSignals(Bus.Ctrl)
     stepText = CurrentTransferText()
     brief = DescribeMapStep(stepText)
@@ -380,9 +382,7 @@ Public Sub RefreshSimulatorMap()
         Exit Sub
     End If
 
-    For Each key In Array("MMU", "L1I", "L1D", "L2", "RAM", "Swap", "MappedIO")
-        UI_SetFill "map_node_" & key, CLR_SURFACE
-    Next key
+
     If Bus.IntAddr <> HIGH_Z Then DrawMapRoute "address_internal", DriverShape(Bus.Ctrl), ReceiverShape(Bus.Ctrl), "INT_ADDR", CLR_ACTIVE
     If Bus.ExtAddr <> HIGH_Z And Len(target) > 0 Then
         ShowMapAddressPath ws, target
@@ -408,21 +408,26 @@ Public Sub RefreshSimulatorMap()
     End If
     If (Bus.Ctrl And SIG_LD_FLAGS) <> 0 Then DrawMapRoute "flags", PFX_REG & "ALU", "flg_ZF", vbNullString, CLR_LOAD
     If Len(fault) > 0 Then
-        UI_SetFill "map_node_Swap", CLR_LOAD
         DrawMapRoute "page_reload", "map_node_Swap", "map_node_RAM", vbNullString, CLR_LOAD
         If SimulatorDirtyPageVictim() >= 0 Then LightMapWires ws, Array("swap_write")
     End If
 End Sub
 
+Private Sub RefreshMemoryNodeColors(ByVal target As String, ByVal pageMoved As Boolean)
+    Dim level As Variant, current As Boolean
+    current = SimulatorMemoryAccessIsCurrent()
+    UI_SetFill "map_node_MMU", IIf(current, CLR_LOAD, CLR_SURFACE)
+    UI_SetFill "map_node_RAM", IIf(pageMoved Or (current And target = "RAM"), CLR_LOAD, CLR_SURFACE)
+    UI_SetFill "map_node_MappedIO", IIf(current And target = "I/O", CLR_LOAD, CLR_SURFACE)
+    UI_SetFill "map_node_Swap", IIf(pageMoved, CLR_LOAD, CLR_SURFACE)
+    For Each level In Array("L1I", "L1D", "L2")
+        UI_SetFill "map_node_" & level, SimulatorCacheColor(CStr(level))
+    Next level
+End Sub
+
 Private Sub ShowMapAddressPath(ByVal ws As Worksheet, ByVal target As String)
-    UI_SetFill "map_node_MMU", CLR_LOAD
     LightMapWires ws, VirtualAddressWires()
     LightMapWires ws, PhysicalAddressWires(target, SimulatorMemoryAccessKind() = "FETCH")
-    If Target = "I/O" Then
-        UI_SetFill "map_node_MappedIO", CLR_LOAD
-    Else
-        UI_SetFill "map_node_" & Target, IIf(Target = "RAM", CLR_LOAD, CLR_HIT)
-    End If
 End Sub
 
 Private Function VirtualAddressWires() As Variant

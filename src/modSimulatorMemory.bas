@@ -18,6 +18,9 @@ Private Const CACHE_FIRST As Long = 126
 Private Const CACHE_BYTES As Long = 6
 Private Const CACHE_LAST As Long = CACHE_FIRST + 1 + L2_LINES
 Private Const STATS_FIRST As Long = 15
+Public Const SIM_CACHE_L1I As Long = 1
+Public Const SIM_CACHE_L1D As Long = 2
+Public Const SIM_CACHE_L2 As Long = 4
 
 Private shownRam(0 To RAM_SIZE - 1) As Integer
 Private shownSwap(0 To VMEM_SIZE - 1) As Integer
@@ -25,14 +28,18 @@ Private shownPage(0 To NUM_VPAGES - 1) As String
 Private shownFrame(0 To NUM_FRAMES - 1) As String
 Private rendered As Boolean
 Private selectedPage As Integer       ' VPN + 1; 0 means no page selected.
-Private paintedFrame As Integer       ' PFN + 1; 0 means no frame highlighted.
-Private paintedPage As Integer
+Private frameHeaderColors(0 To NUM_FRAMES - 1) As Long
+Private frameBodyColors(0 To NUM_FRAMES - 1) As Long
+Private pageLabelColors(0 To NUM_VPAGES - 1) As Long
+Private swapPageColors(0 To NUM_VPAGES - 1) As Long
 Private paintedRam As Long            ' Address + 1; 0 means no byte highlighted.
-Private paintedSwap As Long
 Private shownAccess As String
+Private shownVirtualAccess As String
 Private inspectedRam As Long          ' Address + 1; 0 means no byte inspected.
 Private shownRamInspector As String
 Private accessPending As Boolean
+Private accessClock As Long
+Private accessCaches As Long
 Private accessVirtual As Integer
 Private accessPhysical As Integer
 Private accessValue As Integer
@@ -41,6 +48,8 @@ Private accessTarget As String
 Private faultClock As Long
 Private faultDescription As String
 Private faultDirtyVictim As Integer
+Private faultPage As Integer
+Private faultFrame As Integer
 
 Public Sub ResetSimulatorMemoryView()
     selectedPage = 0
@@ -61,6 +70,10 @@ Public Function SimulatorMemoryAccessKind() As String
     If accessPending Then SimulatorMemoryAccessKind = accessKind
 End Function
 
+Public Function SimulatorMemoryAccessIsCurrent() As Boolean
+    SimulatorMemoryAccessIsCurrent = accessPending And accessClock = Clock
+End Function
+
 Public Function ReadSimulatorMemoryAccess(ByRef vaddr As Integer, ByRef paddr As Integer, _
         ByRef value As Integer, ByRef target As String) As Boolean
     If Not accessPending Then Exit Function
@@ -74,6 +87,8 @@ End Function
 Public Sub RecordSimulatorPageFault(ByVal vpn As Integer, ByVal pfn As Integer, _
         ByVal victim As Integer, ByVal wroteBack As Boolean)
     faultClock = Clock
+    faultPage = vpn
+    faultFrame = pfn
     faultDirtyVictim = -1
     If wroteBack Then faultDirtyVictim = victim
     faultDescription = "Reload P" & vpn & " -> F" & pfn & "; resume access."
@@ -96,14 +111,55 @@ Public Function SimulatorDirtyPageVictim() As Integer
 End Function
 
 Public Sub RecordSimulatorMemoryAccess(ByVal vaddr As Integer, ByVal paddr As Integer, _
-        ByVal value As Integer, ByVal operation As String, ByVal target As String)
+        ByVal value As Integer, ByVal operation As String, ByVal target As String, Optional ByVal caches As Long = 0)
     accessPending = True
+    accessClock = Clock
+    accessCaches = caches
     accessVirtual = vaddr
     accessPhysical = paddr
     accessValue = value
     accessKind = operation
     accessTarget = target
 End Sub
+
+Public Function SimulatorRamByteAddress() As Integer
+    SimulatorRamByteAddress = -1
+    If Not SimulatorMemoryAccessIsCurrent() Then Exit Function
+    If accessTarget = "RAM" Or accessTarget = "I/O" Then SimulatorRamByteAddress = accessPhysical
+End Function
+
+Public Function SimulatorFrameIsActive(ByVal pfn As Integer) As Boolean
+    Dim addr As Integer
+    If Len(SimulatorPageFaultText()) > 0 And faultFrame = pfn Then
+        SimulatorFrameIsActive = True
+        Exit Function
+    End If
+    addr = SimulatorRamByteAddress()
+    If addr >= 0 Then SimulatorFrameIsActive = (addr \ PAGE_SIZE = pfn)
+End Function
+
+Public Function SimulatorCacheColor(ByVal level As String) As Long
+    Dim tag As Integer, i As Integer, matched As Boolean
+    SimulatorCacheColor = CLR_SURFACE
+    If Not SimulatorMemoryAccessIsCurrent() Then Exit Function
+    tag = accessPhysical \ LINE_SIZE
+    Select Case level
+        Case "L1I"
+            matched = (accessCaches And SIM_CACHE_L1I) <> 0 And L1I.Valid And L1I.Tag = tag
+        Case "L1D"
+            matched = (accessCaches And SIM_CACHE_L1D) <> 0 And L1D.Valid And L1D.Tag = tag
+        Case "L2"
+            If (accessCaches And SIM_CACHE_L2) <> 0 Then
+                For i = 0 To L2_LINES - 1
+                    If L2(i).Valid And L2(i).Tag = tag Then
+                        matched = True
+                        Exit For
+                    End If
+                Next i
+            End If
+    End Select
+    If matched Then SimulatorCacheColor = IIf(accessTarget = level, CLR_HIT, CLR_LOAD)
+End Function
 
 Public Sub OpenSimulatorMemory()
     If Not PageTable(IO_VPAGE).Pinned Then ResetMachine
@@ -113,7 +169,7 @@ End Sub
 Public Sub RefreshSimulatorMemory()
     Dim ws As Worksheet, eventsWereEnabled As Boolean
     Dim pfn As Integer, vpn As Integer, selectedFrame As Integer
-    Dim ramMark As Long, swapMark As Long, caption As String
+    Dim ramMark As Long, caption As String, virtualCaption As String
     Dim failure As Long, detail As String
 
     Set ws = ThisWorkbook.Worksheets(SH_SIM)
@@ -125,50 +181,49 @@ Public Sub RefreshSimulatorMemory()
         BuildMemoryGrids ws
     End If
 
+    selectedFrame = SelectedFrameNumber()
     For pfn = 0 To NUM_FRAMES - 1
         PaintFrame ws, pfn
+        PaintFrameActivity ws, pfn, pfn = selectedFrame
     Next pfn
     For vpn = 0 To NUM_VPAGES - 1
         PaintVirtualPage ws, vpn
+        PaintVirtualActivity ws, vpn
     Next vpn
 
-    selectedFrame = SelectedFrameNumber() + 1
-    If paintedFrame <> selectedFrame Then
-        If paintedFrame > 0 Then PaintFrameSelection ws, paintedFrame - 1, False
-        If selectedFrame > 0 Then PaintFrameSelection ws, selectedFrame - 1, True
-        paintedFrame = selectedFrame
-        If paintedRam > 0 Then RamCell(ws, paintedRam - 1).Interior.Color = CLR_ACTIVE
-    End If
-    If paintedPage <> selectedPage Then
-        If paintedPage > 0 Then PaintSelection PageLabels(ws, paintedPage - 1), False
-        If selectedPage > 0 Then PaintSelection PageLabels(ws, selectedPage - 1), True
-        paintedPage = selectedPage
-    End If
-
     caption = "Last access: --"
+    virtualCaption = "Select a page to locate its RAM frame. Swap bytes light only when a page moves."
     If accessPending Then
-        caption = "Last access: " & accessKind & "  " & HexLabel(accessVirtual, 3) & " -> " & _
-            HexLabel(accessPhysical, 2) & "  |  " & HexLabel(accessValue, 2) & "  |  " & accessTarget
-        swapMark = CLng(accessVirtual) + 1
-        If accessTarget = "RAM" Or accessTarget = "I/O" Then ramMark = CLng(accessPhysical) + 1
+        caption = IIf(SimulatorMemoryAccessIsCurrent(), "Current access: ", "Last access: ") & _
+            accessKind & "  " & HexLabel(accessVirtual, 3) & " -> " & HexLabel(accessPhysical, 2) & _
+            "  |  " & HexLabel(accessValue, 2) & "  |  " & accessTarget
+        If SimulatorMemoryAccessIsCurrent() Then
+            virtualCaption = "Translation: " & HexLabel(accessVirtual, 3) & " -> " & HexLabel(accessPhysical, 2) & _
+                "  |  Swap bytes light only when a page moves."
+        End If
     End If
     If shownAccess <> caption Then
         ws.Cells(RAM_TITLE + 1, 1).Value2 = caption
         shownAccess = caption
     End If
+    If shownVirtualAccess <> virtualCaption Then
+        ws.Cells(SWAP_TITLE + 1, 1).Value2 = virtualCaption
+        shownVirtualAccess = virtualCaption
+    End If
 
-    If paintedRam <> ramMark Then
-        If paintedRam > 0 Then RamCell(ws, paintedRam - 1).Interior.Color = RamBackground(paintedRam - 1, selectedFrame)
-        If ramMark > 0 Then RamCell(ws, ramMark - 1).Interior.Color = CLR_ACTIVE
-        paintedRam = ramMark
+    ramMark = CLng(SimulatorRamByteAddress()) + 1
+    If paintedRam > 0 And paintedRam <> ramMark Then
+        RamCell(ws, paintedRam - 1).Interior.Color = frameBodyColors((paintedRam - 1) \ PAGE_SIZE)
+        RamCell(ws, paintedRam - 1).Font.Color = CLR_TEXT
     End If
-    If paintedSwap <> swapMark Then
-        If paintedSwap > 0 Then SwapCell(ws, paintedSwap - 1).Interior.Color = CLR_BG
-        If swapMark > 0 Then SwapCell(ws, swapMark - 1).Interior.Color = CLR_ACTIVE
-        paintedSwap = swapMark
+    If ramMark > 0 Then
+        RamCell(ws, ramMark - 1).Interior.Color = CLR_LOAD
+        RamCell(ws, ramMark - 1).Font.Color = CLR_BG
     End If
+    paintedRam = ramMark
     PaintRamInspector ws
     PaintCacheDetails ws
+    RefreshMiniMemory
     rendered = True
     Application.EnableEvents = eventsWereEnabled
     Exit Sub
@@ -252,6 +307,7 @@ Public Sub OnSimulatorMemoryEdit(ByVal Target As Range)
     If changed Then
         RefreshMemoryPanel
         RefreshPageTableView
+        RefreshSimulatorMap
     End If
     Application.EnableEvents = eventsWereEnabled
     Exit Sub
@@ -262,7 +318,7 @@ failed:
     Debug.Print "OnSimulatorMemoryEdit: " & Err.Description
 End Sub
 
-Private Function SelectedFrameNumber() As Integer
+Public Function SelectedFrameNumber() As Integer
     Dim vpn As Integer, pfn As Integer
     SelectedFrameNumber = -1
     If selectedPage = 0 Then Exit Function
@@ -332,11 +388,13 @@ Private Sub BuildMemoryGrids(ByVal ws As Worksheet)
         End With
     Next vpn
     BuildCacheDetails ws
-    paintedFrame = 0
-    paintedPage = 0
+    Erase frameHeaderColors
+    Erase frameBodyColors
+    Erase pageLabelColors
+    Erase swapPageColors
     paintedRam = 0
-    paintedSwap = 0
     shownAccess = ""
+    shownVirtualAccess = ""
     rendered = False
 End Sub
 
@@ -358,7 +416,8 @@ End Sub
 Private Sub BuildCacheDetails(ByVal ws As Worksheet)
     Dim offset As Long
     MemoryBand ws.Cells(CACHE_TITLE, 1).Resize(1, LAST_COL), "CACHE LINES  |  L1I instruction fetch  /  L1D data  /  L2 shared"
-    MemoryBand ws.cells(CACHE_TITLE + 1, 1).Resize(1, LAST_COL), "Physical byte offsets in hex. Highlight = byte served by the indicated cache on the last memory access."
+    MemoryBand ws.Cells(CACHE_TITLE + 1, 1).Resize(1, LAST_COL), _
+        "Green: cache served the byte. Amber: cache filled a line or updated a byte. Hex physical byte offsets."
     ws.Cells(CACHE_HEADER, 1).Resize(1, 5).Value2 = Array("Line", "Valid", "Tag", "Base PA", "Last CLK")
     For offset = 0 To LINE_SIZE - 1
         ws.Cells(CACHE_HEADER, CACHE_BYTES + offset).Value2 = "+" & HexDigits(offset, 2)
@@ -389,7 +448,7 @@ End Sub
 Private Sub PaintCacheLine(ByVal ws As Worksheet, ByVal row As Long, ByVal label As String, _
         ByVal level As String, ByRef line As TCacheLine)
     Dim values(1 To 1, 1 To CACHE_BYTES + LINE_SIZE - 1) As Variant
-    Dim offset As Long, Data As Range, base As Integer
+    Dim offset As Long, data As Range, base As Integer, color As Long
     values(1, 1) = label
     values(1, 2) = IIf(line.Valid, "1", "0")
     values(1, 3) = "--": values(1, 4) = "--": values(1, 5) = "--"
@@ -404,10 +463,16 @@ Private Sub PaintCacheLine(ByVal ws As Worksheet, ByVal row As Long, ByVal label
     Next offset
     ws.Cells(row, 1).Resize(1, CACHE_BYTES + LINE_SIZE - 1).Value2 = values
     Set data = ws.Cells(row, CACHE_BYTES).Resize(1, LINE_SIZE)
-    Data.Interior.color = CLR_BG
-    If Not line.Valid Or Not accessPending Or accessTarget <> level Then Exit Sub
-    If accessPhysical \ LINE_SIZE = line.Tag Then
-        Data.cells(1, 1 + accessPhysical Mod LINE_SIZE).Interior.color = CLR_ACTIVE
+    SetRangeColor ws.Cells(row, 1).Resize(1, CACHE_BYTES - 1), CLR_SURFACE
+    SetRangeColor data, CLR_BG
+    color = SimulatorCacheColor(level)
+    If color = CLR_SURFACE Or Not line.Valid Or accessPhysical \ LINE_SIZE <> line.Tag Then Exit Sub
+
+    SetRangeColor ws.Cells(row, 1).Resize(1, CACHE_BYTES - 1), color
+    If color = CLR_LOAD And accessKind <> "WRITE" Then
+        SetRangeColor data, color                 ' The entire cache line was filled.
+    Else
+        SetRangeColor data.Cells(1, 1 + accessPhysical Mod LINE_SIZE), color
     End If
 End Sub
 
@@ -425,19 +490,45 @@ Private Sub MemoryBand(ByVal area As Range, ByVal caption As String)
     area.Font.Color = CLR_TEXT
 End Sub
 
-Private Sub PaintSelection(ByVal cells As Range, ByVal active As Boolean)
-    cells.Interior.Color = IIf(active, CLR_LOAD, CLR_SURFACE)
-    cells.Font.Color = IIf(active, CLR_BG, CLR_TEXT)
+Private Sub SetRangeColor(ByVal cells As Range, ByVal color As Long)
+    cells.Interior.Color = color
+    cells.Font.Color = UI_InkFor(color)
 End Sub
 
-Private Sub PaintFrameSelection(ByVal ws As Worksheet, ByVal pfn As Integer, ByVal active As Boolean)
-    PaintSelection FrameHeader(ws, pfn), active
-    RamGrid(ws, pfn).Interior.Color = IIf(active, CLR_SURFACE, CLR_BG)
+Private Sub PaintFrameActivity(ByVal ws As Worksheet, ByVal pfn As Integer, ByVal selected As Boolean)
+    Dim headerColor As Long, bodyColor As Long
+    headerColor = IIf(selected, CLR_BORDER, CLR_SURFACE)
+    bodyColor = IIf(selected, CLR_SURFACE, CLR_BG)
+    If SimulatorFrameIsActive(pfn) Then headerColor = CLR_LOAD
+    If Len(SimulatorPageFaultText()) > 0 And faultFrame = pfn Then bodyColor = CLR_SURFACE
+    If frameHeaderColors(pfn) <> headerColor Then
+        SetRangeColor FrameHeader(ws, pfn), headerColor
+        frameHeaderColors(pfn) = headerColor
+    End If
+    If frameBodyColors(pfn) <> bodyColor Then
+        SetRangeColor RamGrid(ws, pfn), bodyColor
+        frameBodyColors(pfn) = bodyColor
+    End If
 End Sub
 
-Private Function RamBackground(ByVal addr As Long, ByVal selectedFrame As Integer) As Long
-    RamBackground = IIf(addr \ PAGE_SIZE + 1 = selectedFrame, CLR_SURFACE, CLR_BG)
-End Function
+Private Sub PaintVirtualActivity(ByVal ws As Worksheet, ByVal vpn As Integer)
+    Dim labelColor As Long, backingColor As Long
+    labelColor = IIf(vpn + 1 = selectedPage, CLR_BORDER, CLR_SURFACE)
+    backingColor = CLR_BG
+    If SimulatorMemoryAccessIsCurrent() And accessVirtual \ PAGE_SIZE = vpn Then labelColor = CLR_LOAD
+    If Len(SimulatorPageFaultText()) > 0 And (vpn = faultPage Or vpn = faultDirtyVictim) Then
+        labelColor = CLR_LOAD
+        backingColor = CLR_LOAD
+    End If
+    If pageLabelColors(vpn) <> labelColor Then
+        SetRangeColor PageLabels(ws, vpn), labelColor
+        pageLabelColors(vpn) = labelColor
+    End If
+    If swapPageColors(vpn) <> backingColor Then
+        SetRangeColor SwapGrid(ws, vpn), backingColor
+        swapPageColors(vpn) = backingColor
+    End If
+End Sub
 
 Private Sub PaintFrame(ByVal ws As Worksheet, ByVal pfn As Integer)
     Dim caption As String, owner As Integer, base As Integer, offset As Integer, addr As Integer
@@ -542,11 +633,6 @@ Private Function SwapGrid(ByVal ws As Worksheet, ByVal vpn As Integer) As Range
     Set SwapGrid = ws.Cells(SWAP_FIRST + 2 * vpn, SWAP_COL).Resize(2, SWAP_COLS)
 End Function
 
-Private Function SwapCell(ByVal ws As Worksheet, ByVal addr As Long) As Range
-    Dim offset As Integer
-    offset = addr Mod PAGE_SIZE
-    Set SwapCell = SwapGrid(ws, CInt(addr \ PAGE_SIZE)).Cells(1 + offset \ SWAP_COLS, 1 + offset Mod SWAP_COLS)
-End Function
 
 Private Function HexDigits(ByVal value As Long, ByVal digits As Integer) As String
     HexDigits = Right$(String$(digits, "0") & Hex$(value), digits)

@@ -215,24 +215,36 @@ End Sub
 
 ' Repaints the mini summary from the machine state. Does nothing if the
 ' Simulator sheet or the mini shapes do not exist yet.
-Private Sub RefreshMiniMemory()
-    Dim ws As Worksheet, i As Integer, owner As Integer
+Public Sub RefreshMiniMemory()
+    Dim ws As Worksheet, i As Integer, owner As Integer, selected As Integer
+    Dim color As Long, caption As String
     On Error Resume Next
     Set ws = ThisWorkbook.Worksheets(SH_SIM)
     On Error GoTo 0
     If ws Is Nothing Then Exit Sub
     If Not HasShape(ws, MINI_PREFIX & "0") Then Exit Sub
 
+    selected = SelectedFrameNumber()
     For i = 0 To NUM_FRAMES - 1
-        If i <> IO_FRAME Then
-            owner = FrameOwner(i)
-            If owner < 0 Then
-                UI_SetText MINI_PREFIX & i, "F" & i & vbLf & "free"
-                UI_SetFill MINI_PREFIX & i, CLR_HIGHZ
-            Else
-                UI_SetText MINI_PREFIX & i, "F" & i & vbLf & "P" & owner
-                UI_SetFill MINI_PREFIX & i, CLR_LOAD
-            End If
+        owner = FrameOwner(i)
+        color = CLR_SURFACE
+        If i = IO_FRAME Then
+            caption = "I/O (P" & IO_VPAGE & ")"
+        ElseIf owner < 0 Then
+            caption = "free"
+            color = CLR_HIGHZ
+        Else
+            caption = "P" & owner
+        End If
+        If SimulatorFrameIsActive(i) Then color = CLR_LOAD
+        UI_SetText MINI_PREFIX & i, "F" & i & vbLf & caption
+        UI_SetFill MINI_PREFIX & i, color
+        If HasShape(ws, MINI_PREFIX & i) Then
+            With ws.Shapes(MINI_PREFIX & i).Line
+                .Visible = IIf(i = selected, msoTrue, msoFalse)
+                .ForeColor.RGB = CLR_HIGHZ
+                .Weight = 2
+            End With
         End If
     Next i
 
@@ -573,7 +585,6 @@ Public Sub RefreshMemoryPanel()
     PaintPolicySelector ws
     PaintFormatSelector ws
     RefreshEditGrid ws
-    RefreshMiniMemory
 End Sub
 
 ' One cache box back to grey, its label chip empty
@@ -1209,8 +1220,10 @@ End Sub
 Public Sub Test_MiniMemory()
     Dim fails As Integer, i As Integer, ws As Worksheet, t As String
     Dim oldOwner As Integer, oldB0 As Integer, oldB1 As Integer, oldB2 As Integer
-    Dim oldFmt As Integer, oldPolicy As Integer
+    Dim oldFmt As Integer, oldPolicy As Integer, oldClock As Long
     Set ws = ThisWorkbook.Worksheets(SH_SIM)
+    oldClock = Clock
+    Clock = Clock + 1
     BuildMemoryPanel
     BuildMiniMemory ws
 
@@ -1238,7 +1251,9 @@ Public Sub Test_MiniMemory()
     If ws.Cells(SimulatorMemorySectionRow("RAM") + 5, 1).Value2 <> "1A" Then
         fails = fails + 1: Debug.Print "  FAIL  2: physical RAM grid must still show the byte"
     End If
-    If ws.Shapes(MINI_PREFIX & "0").fill.ForeColor.RGB <> CLR_LOAD Then fails = fails + 1: Debug.Print "  FAIL  2: occupied mini frame must use CLR_LOAD"
+    If ws.Shapes(MINI_PREFIX & "0").fill.ForeColor.RGB <> CLR_SURFACE Then
+        fails = fails + 1: Debug.Print "  FAIL  2: an occupied frame is neutral until accessed"
+    End If
 
     ' 3) The summary remains the same across legacy number formats.
     viewFmt = FMT_BIN
@@ -1278,6 +1293,7 @@ Public Sub Test_MiniMemory()
     RAM(0) = oldB0: RAM(1) = oldB1: RAM(2) = oldB2
     viewFmt = oldFmt
     ReplacePolicy = oldPolicy
+    Clock = oldClock
     BuildMemoryPanel
     RefreshMemoryPanel
 
