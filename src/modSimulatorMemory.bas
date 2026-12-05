@@ -22,6 +22,15 @@ Public Const SIM_CACHE_L1I As Long = 1
 Public Const SIM_CACHE_L1D As Long = 2
 Public Const SIM_CACHE_L2 As Long = 4
 
+Private Type TCacheDisplay
+    Contents As String
+    ActivityColor As Long
+    ByteIndex As Integer     ' zero = idle, -1 = whole line, 1..8 = byte column
+End Type
+
+Private shownCache(0 To 1 + L2_LINES) As TCacheDisplay
+Private shownCacheStats As String
+
 Private shownRam(0 To RAM_SIZE - 1) As Integer
 Private shownSwap(0 To VMEM_SIZE - 1) As Integer
 Private shownPage(0 To NUM_VPAGES - 1) As String
@@ -392,6 +401,8 @@ Private Sub BuildMemoryGrids(ByVal ws As Worksheet)
     Erase frameBodyColors
     Erase pageLabelColors
     Erase swapPageColors
+    Erase shownCache
+    shownCacheStats = vbNullString
     paintedRam = 0
     shownAccess = ""
     shownVirtualAccess = ""
@@ -432,12 +443,16 @@ Private Sub BuildCacheDetails(ByVal ws As Worksheet)
 End Sub
 
 Private Sub PaintCacheDetails(ByVal ws As Worksheet)
-    Dim i As Integer
+    Dim i As Integer, counters As String
     PaintCacheLine ws, CACHE_FIRST, "L1I", "L1I", L1I
     PaintCacheLine ws, CACHE_FIRST + 1, "L1D", "L1D", L1D
     For i = 0 To L2_LINES - 1
         PaintCacheLine ws, CACHE_FIRST + 2 + i, "L2-" & i, "L2", L2(i)
     Next i
+    counters = Stats.L1IHit & ":" & Stats.L1IMiss & ":" & Stats.L1DHit & ":" & Stats.L1DMiss & _
+        ":" & Stats.L2Hit & ":" & Stats.L2Miss & ":" & Stats.PageFaults
+    If shownCacheStats = counters Then Exit Sub
+    shownCacheStats = counters
     PaintCacheStats ws, CACHE_FIRST, "L1I", Stats.L1IHit, Stats.L1IMiss
     PaintCacheStats ws, CACHE_FIRST + 1, "L1D", Stats.L1DHit, Stats.L1DMiss
     PaintCacheStats ws, CACHE_FIRST + 2, "L2", Stats.L2Hit, Stats.L2Miss
@@ -448,7 +463,8 @@ End Sub
 Private Sub PaintCacheLine(ByVal ws As Worksheet, ByVal row As Long, ByVal label As String, _
         ByVal level As String, ByRef line As TCacheLine)
     Dim values(1 To 1, 1 To CACHE_BYTES + LINE_SIZE - 1) As Variant
-    Dim offset As Long, data As Range, base As Integer, color As Long
+    Dim offset As Long, column As Long, base As Integer, color As Long, byteIndex As Integer
+    Dim data As Range, contents As String
     values(1, 1) = label
     values(1, 2) = IIf(line.Valid, "1", "0")
     values(1, 3) = "--": values(1, 4) = "--": values(1, 5) = "--"
@@ -461,19 +477,33 @@ Private Sub PaintCacheLine(ByVal ws As Worksheet, ByVal row As Long, ByVal label
     For offset = 0 To LINE_SIZE - 1
         values(1, CACHE_BYTES + offset) = IIf(line.Valid, HexDigits(line.Data(offset), 2), "--")
     Next offset
-    ws.Cells(row, 1).Resize(1, CACHE_BYTES + LINE_SIZE - 1).Value2 = values
-    Set data = ws.Cells(row, CACHE_BYTES).Resize(1, LINE_SIZE)
-    SetRangeColor ws.Cells(row, 1).Resize(1, CACHE_BYTES - 1), CLR_SURFACE
-    SetRangeColor data, CLR_BG
-    color = SimulatorCacheColor(level)
-    If color = CLR_SURFACE Or Not line.Valid Or accessPhysical \ LINE_SIZE <> line.Tag Then Exit Sub
-
-    SetRangeColor ws.Cells(row, 1).Resize(1, CACHE_BYTES - 1), color
-    If color = CLR_LOAD And accessKind <> "WRITE" Then
-        SetRangeColor data, color                 ' The entire cache line was filled.
-    Else
-        SetRangeColor data.Cells(1, 1 + accessPhysical Mod LINE_SIZE), color
+    For column = 1 To UBound(values, 2)
+        contents = contents & values(1, column) & "|"
+    Next column
+    color = CLR_SURFACE
+    If line.Valid And accessPhysical \ LINE_SIZE = line.Tag Then
+        color = SimulatorCacheColor(level)
+        If color <> CLR_SURFACE Then
+            byteIndex = IIf(color = CLR_LOAD And accessKind <> "WRITE", -1, 1 + accessPhysical Mod LINE_SIZE)
+        End If
     End If
+
+    With shownCache(row - CACHE_FIRST)
+        If .Contents <> contents Then
+            ws.Cells(row, 1).Resize(1, CACHE_BYTES + LINE_SIZE - 1).Value2 = values
+            .Contents = contents
+        End If
+        If .ActivityColor = color And .ByteIndex = byteIndex Then Exit Sub
+
+        SetRangeColor ws.Cells(row, 1).Resize(1, CACHE_BYTES - 1), color
+        Set data = ws.Cells(row, CACHE_BYTES).Resize(1, LINE_SIZE)
+        If .ByteIndex = -1 Then SetRangeColor data, CLR_BG
+        If .ByteIndex > 0 Then SetRangeColor data.Cells(1, .ByteIndex), CLR_BG
+        If byteIndex = -1 Then SetRangeColor data, color
+        If byteIndex > 0 Then SetRangeColor data.Cells(1, byteIndex), color
+        .ActivityColor = color
+        .ByteIndex = byteIndex
+    End With
 End Sub
 
 Private Sub PaintCacheStats(ByVal ws As Worksheet, ByVal row As Long, ByVal label As String, _
