@@ -476,34 +476,46 @@ Private Sub PaintLastEditedByte(ByVal ws As Worksheet)
     cel.Font.Color = UI_InkFor(CLR_ACTIVE)
 End Sub
 
-' True if txt is 1 or 2 hex digits
-Private Function IsHexByte(ByVal txt As String) As Boolean
-    Dim i As Integer, ch As String
-    If Len(txt) < 1 Or Len(txt) > 2 Then Exit Function
-    For i = 1 To Len(txt)
-        ch = Mid$(txt, i, 1)
-        If InStr("0123456789ABCDEFabcdef", ch) = 0 Then Exit Function
-    Next i
-    IsHexByte = True
-End Function
-
 ' Called by Worksheet_Change of the Memory sheet. For every changed cell
 ' inside the editor grid: writes the byte to RAM, marks its page dirty (so
 ' the edit is saved to swap if the page is evicted), invalidates the cache
 ' lines of that frame and refreshes the panel. A value that is not 1-2 hex
 ' digits is rejected and the cell gets the real RAM value back.
-Public Function TryEditRamByte(ByVal addr As Integer, ByVal inputValue As Variant) As Boolean
-    Dim text As String, pfn As Integer, owner As Integer
+Public Function TryEditRamByte(ByVal addr As Integer, ByVal inputValue As Variant, _
+        Optional ByVal radix As Integer = 16) As Boolean
+    Dim pfn As Integer, owner As Integer, value As Integer
+    If addr < 0 Or addr >= RAM_SIZE Then Exit Function
     If IsError(inputValue) Or IsNull(inputValue) Then Exit Function
-    text = Trim$(CStr(inputValue))
-    If Not IsHexByte(text) Then Exit Function
+    If Not TryParseMemoryByte(Trim$(CStr(inputValue)), radix, value) Then Exit Function
 
     pfn = addr \ PAGE_SIZE
-    RAM(addr) = CInt(CLng("&H" & text))
+    RAM(addr) = value
     InvalidateFrame pfn
     owner = FrameOwner(pfn)
     If owner >= 0 Then PageTable(owner).Dirty = True
     TryEditRamByte = True
+End Function
+
+Private Function TryParseMemoryByte(ByVal text As String, ByVal radix As Integer, _
+        ByRef value As Integer) As Boolean
+    Dim maxDigits As Integer, i As Integer, digit As Integer
+    text = UCase$(text)
+    Select Case radix
+        Case 16
+            maxDigits = 2
+            If Right$(text, 1) = "H" Then text = Left$(text, Len(text) - 1)
+        Case 10: maxDigits = 3
+        Case 2: maxDigits = DATA_BITS
+        Case Else: Exit Function
+    End Select
+    If Len(text) < 1 Or Len(text) > maxDigits Then Exit Function
+    For i = 1 To Len(text)
+        digit = InStr(1, "0123456789ABCDEF", Mid$(text, i, 1), vbBinaryCompare) - 1
+        If digit < 0 Or digit >= radix Then Exit Function
+        value = value * radix + digit
+        If value > BYTE_MAX Then Exit Function
+    Next i
+    TryParseMemoryByte = True
 End Function
 
 Public Sub OnMemoryCellEdit(ByVal Target As Range)
@@ -620,7 +632,7 @@ Public Sub ShowTranslation(ByVal vpn As Integer, ByVal offset As Integer)
 End Sub
 
 ' Binary text of v with a fixed number of bits
-Private Function ToBin(ByVal v As Integer, ByVal bits As Integer) As String
+Public Function ToBin(ByVal v As Integer, ByVal bits As Integer) As String
     Dim i As Integer, s As String
     For i = bits - 1 To 0 Step -1
         s = s & CStr((v \ (2 ^ i)) Mod 2)
@@ -1219,6 +1231,7 @@ End Sub
 
 Public Sub Test_MiniMemory()
     Dim fails As Integer, i As Integer, ws As Worksheet, t As String
+    Dim oldSimulatorFormat As String
     Dim oldOwner As Integer, oldB0 As Integer, oldB1 As Integer, oldB2 As Integer
     Dim oldFmt As Integer, oldPolicy As Integer, oldClock As Long
     Set ws = ThisWorkbook.Worksheets(SH_SIM)
@@ -1232,6 +1245,8 @@ Public Sub Test_MiniMemory()
     oldB0 = RAM(0): oldB1 = RAM(1): oldB2 = RAM(2)
     oldFmt = viewFmt
     oldPolicy = ReplacePolicy
+    oldSimulatorFormat = SimulatorByteFormat()
+    SetSimulatorByteFormat "HEX"
     viewFmt = FMT_HEX
 
     ' 1) Every mini shape exists
@@ -1248,7 +1263,7 @@ Public Sub Test_MiniMemory()
     t = ws.Shapes(MINI_PREFIX & "0").TextFrame2.TextRange.text
     If InStr(t, "P3") = 0 Then fails = fails + 1: Debug.Print "  FAIL  2: mini_0 must show P3, got: " & Replace(t, vbLf, "/")
     If InStr(t, "1A FF 05") > 0 Then fails = fails + 1: Debug.Print "  FAIL  2: mini_0 must leave byte values to the RAM grid"
-    If ws.Cells(SimulatorMemorySectionRow("RAM") + 5, 1).Value2 <> "1A" Then
+    If ws.Cells(SimulatorMemorySectionRow("RAM") + 5, 1).Value2 <> "1Ah" Then
         fails = fails + 1: Debug.Print "  FAIL  2: physical RAM grid must still show the byte"
     End If
     If ws.Shapes(MINI_PREFIX & "0").fill.ForeColor.RGB <> CLR_SURFACE Then
@@ -1296,6 +1311,7 @@ Public Sub Test_MiniMemory()
     Clock = oldClock
     BuildMemoryPanel
     RefreshMemoryPanel
+    SetSimulatorByteFormat oldSimulatorFormat
 
     Debug.Print IIf(fails = 0, "Test_MiniMemory: ALL OK", "Test_MiniMemory: " & fails & " FAIL(S)")
 End Sub
