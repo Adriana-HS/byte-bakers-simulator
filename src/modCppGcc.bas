@@ -3,19 +3,23 @@ Option Explicit
 
 ' GCC parses a canonical form of the supported C++ subset. Byte Bakers lowers its
 ' GIMPLE assignments to our ISA and restores the original editor line mappings.
-Public Function CompileCppWithGcc(ByVal source As String, ByVal capacity As Long, _
-        ByRef output As Variant, ByRef preview As Variant, ByRef issue As String, ByRef numericHint As String) As Boolean
+Public Function CompileCppForLoad(ByVal source As String, ByVal capacity As Long, _
+        ByRef output As Variant, ByRef preview As Variant, ByRef issue As String, ByRef badLine As Long, _
+        ByRef numericHint As String, ByRef usedGcc As Boolean) As Boolean
     Dim statements As Collection, disk As Object, writer As Object, shell As Object, floatLiteral As Object
     Dim compiler As String, folder As String, programPath As String, dumpPath As String, hostPath As String
     Dim command As String, program As String, dump As String, translated As String, exitCode As Long
-    Dim localInfo As Variant, i As Long, badLine As Long, expression As String
+    Dim localInfo As Variant, i As Long, expression As String, validSource As Boolean
 
     On Error GoTo Failed
     output = Empty
     preview = Empty
-    If Not TranslateCpp(source, capacity, output, preview, issue, badLine, numericHint, statements) Then GoTo Finished
-    If statements Is Nothing Then
-        issue = "Compile with GCC expects int main() with int or float declarations."
+    validSource = TranslateCpp(source, capacity, output, preview, issue, badLine, numericHint, statements)
+    usedGcc = Not statements Is Nothing
+    If Not validSource Then GoTo Finished
+    If Not usedGcc Then
+        ' The existing uint8_t fragment already has its final ASM.
+        CompileCppForLoad = True
         GoTo Finished
     End If
     Set disk = CreateObject("Scripting.FileSystemObject")
@@ -77,9 +81,9 @@ Public Function CompileCppWithGcc(ByVal source As String, ByVal capacity As Long
             preview(i, 2) = localInfo(4)
         End If
     Next i
-    CompileCppWithGcc = True
+    CompileCppForLoad = True
 Finished:
-    If Not CompileCppWithGcc Then
+    If Not CompileCppForLoad Then
         output = Empty
         preview = Empty
         numericHint = vbNullString

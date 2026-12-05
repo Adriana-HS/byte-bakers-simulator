@@ -84,6 +84,7 @@ Public Sub BuildProgramsSheet()
         ws.Shapes("btn_Use" & i).Delete
     Next i
     ws.Shapes("btn_LVerify").Delete
+    ws.Shapes("btn_LGcc").Delete
     On Error GoTo Failed
     ws.Rows(10).RowHeight = 34
     ws.Range("A10:D10").Interior.ColorIndex = xlNone
@@ -108,9 +109,7 @@ Public Sub BuildProgramsSheet()
     ws.Range("C12:C16").Interior.ColorIndex = xlNone
     BuildCppEditor ws
     actionLeft = ws.Columns("E").Left + 4
-    AddLoaderButton ws, "btn_LLoad", actionLeft, ws.Rows(6).Top + 1, "Load to Simulator", "BtnLoad", CLR_BG, 105
-    AddLoaderButton ws, "btn_LGcc", actionLeft + 113, ws.Rows(6).Top + 1, "Compile with GCC", "BtnCompileCppGcc", CLR_TEXT, 108
-    ws.Shapes("btn_LGcc").Visible = IIf(IsCppEditorActive(ws), msoTrue, msoFalse)
+    AddLoaderButton ws, "btn_LLoad", actionLeft, ws.Rows(6).Top + 1, "Compile & Load", "BtnLoad", CLR_BG, 105
     If IsCppEditorActive(ws) Then
         PrepareCppSource ws, cppPreview
     ElseIf Application.CountA(ws.Range("B" & ED_ROW).Resize(ED_ROWS, 1)) = 0 Then
@@ -149,7 +148,18 @@ Public Sub BtnVerify()
 End Sub
 
 Public Sub BtnLoad()
-    LoadEditor
+    Dim previousScreen As Boolean, loadError As Long, loadDescription As String
+    previousScreen = Application.ScreenUpdating
+    On Error GoTo Failed
+    Application.ScreenUpdating = False
+    LoadEditor True
+    Application.ScreenUpdating = previousScreen
+    Exit Sub
+Failed:
+    loadError = Err.Number
+    loadDescription = Err.Description
+    Application.ScreenUpdating = previousScreen
+    Err.Raise loadError, "BtnLoad", loadDescription
 End Sub
 
 Public Sub BtnSave()
@@ -236,7 +246,7 @@ Private Sub PaintEditorErrors(ByVal ws As Worksheet)
     Next i
 End Sub
 
-Public Sub LoadEditor()
+Public Sub LoadEditor(Optional ByVal fromProgramsButton As Boolean = False)
     Dim lines As Variant
     Dim raw As Variant
     Dim sourceMap As Variant
@@ -246,7 +256,7 @@ Public Sub LoadEditor()
     Dim n As Long
     Dim ws As Worksheet
     Set ws = ProgSheet()
-    If Not PrepareCppSource(ws, cppPreview) Then Exit Sub
+    If Not PrepareCppSource(ws, cppPreview, fromProgramsButton) Then Exit Sub
     ClearMarks ws
     lines = EditorLines(ws)
     On Error GoTo Failed
@@ -279,7 +289,12 @@ Public Sub LoadEditor()
     loadedSourceMap = sourceMap
     loadedCppSource = cppPreview
     RefreshAll
-    ThisWorkbook.Worksheets(SH_SIM).Activate
+    If fromProgramsButton Then
+        ShowProgramLoaded ws
+        ws.Activate
+    Else
+        ThisWorkbook.Worksheets(SH_SIM).Activate
+    End If
     Exit Sub
 Failed:
     ShowAssemblyProblem ws, Err.Number, Err.Description

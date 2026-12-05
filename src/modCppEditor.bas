@@ -15,7 +15,6 @@ Private updatingPreview As Boolean
 Private gccDraft As String
 Private gccOutput As Variant
 Private gccSourceMap As Variant
-Private gccMessage As String
 Private gccHint As String
 
 ' Run once after importing the modules. The worksheet event is saved with the workbook.
@@ -150,7 +149,7 @@ Private Sub UpdateEditor(ByVal ws As Worksheet, ByVal cpp As Boolean)
     Else
         UseAsmEditor ws
         ws.Range("B11").Value2 = "Edit ASM here, or choose a program above."
-        PaintCppStatus ws, "NOT VERIFIED", "Load checks ASM before sending it to Simulator.", False
+        PaintCppStatus ws, "NOT VERIFIED", "Compile & Load checks ASM before sending it to Simulator.", False
     End If
 Finished:
     Application.EnableEvents = eventsWereEnabled
@@ -178,33 +177,15 @@ Public Sub ClearCppEditor(ByVal ws As Worksheet)
     UpdateEditor ws, True
 End Sub
 
-Public Sub BtnCompileCppGcc()
-    Dim ws As Worksheet, editor As OLEObject, preview As Variant
-    Set ws = ThisWorkbook.Worksheets(SH_PROG)
-    If Not IsCppEditorActive(ws) Then Exit Sub
-    Set editor = CppControl(ws)
-    If editor Is Nothing Then Exit Sub
-    gccDraft = CStr(editor.Object.Text)
-    gccOutput = Empty
-    gccSourceMap = Empty
-    If Len(Trim$(gccDraft)) = 0 Then
-        gccDraft = vbNullString
-    Else
-        PaintCppStatus ws, "COMPILING WITH GCC", "Generating Byte Bakers ASM from GCC output.", False
-        If CompileCppWithGcc(gccDraft, ws.Range(ASM_EDITOR).Rows.Count, gccOutput, gccSourceMap, gccMessage, gccHint) Then
-            gccMessage = vbNullString
-        End If
-    End If
-    PrepareCppSource ws, preview
-End Sub
-
 ' Load calls this too so even an edit made with events disabled is validated.
-Public Function PrepareCppSource(ByVal ws As Worksheet, ByRef preview As Variant) As Boolean
+Public Function PrepareCppSource(ByVal ws As Worksheet, ByRef preview As Variant, _
+        Optional ByVal compileForLoad As Boolean = False) As Boolean
     Dim editor As OLEObject
     Dim asm As Range
     Dim output As Variant
     Dim issue As String, numericHint As String, source As String
     Dim badLine As Long
+    Dim ready As Boolean, usedGcc As Boolean
 
     If Not IsCppEditorActive(ws) Then
         SetSourceMode ws, MODE_ASM
@@ -221,30 +202,42 @@ Public Function PrepareCppSource(ByVal ws As Worksheet, ByRef preview As Variant
     asm.Interior.Color = CLR_TEXT
     asm.Font.Bold = False
     source = CStr(editor.Object.Text)
-    If Len(gccDraft) > 0 And StrComp(source, gccDraft, vbBinaryCompare) = 0 Then
-        If IsEmpty(gccOutput) Then
-            asm.ClearContents
-            ws.Range("B11").Value2 = "Fix the GCC error, then compile again."
-            PaintCppStatus ws, "GCC COMPILE ERROR", gccMessage, True
-        Else
-            asm.Value2 = gccOutput
-            preview = gccSourceMap
-            ws.Range("B11").Value2 = "GCC -> Byte Bakers ASM"
-            If Len(gccHint) = 0 Then gccHint = "Load to Simulator uses this GCC result."
-            PaintCppStatus ws, "GCC ASM READY", gccHint, False
-            PrepareCppSource = True
+    If compileForLoad Then
+        gccDraft = vbNullString
+        PaintCppStatus ws, "COMPILING", "Preparing Byte Bakers ASM for Simulator.", False
+        ready = CompileCppForLoad(source, asm.Rows.Count, output, preview, issue, badLine, numericHint, usedGcc)
+        If ready And usedGcc Then
+            gccDraft = source
+            gccOutput = output
+            gccSourceMap = preview
+            gccHint = numericHint
         End If
-        Exit Function
+    ElseIf Len(gccDraft) > 0 And StrComp(source, gccDraft, vbBinaryCompare) = 0 Then
+        output = gccOutput
+        preview = gccSourceMap
+        numericHint = gccHint
+        ready = True
+        usedGcc = True
+    Else
+        ready = TranslateCpp(source, asm.Rows.Count, output, preview, issue, badLine, numericHint)
     End If
-    If TranslateCpp(source, asm.Rows.Count, output, preview, issue, badLine, numericHint) Then
+    If ready Then
         asm.Value2 = output
-        ws.Range("B11").Value2 = "Generated from C++"
-        If Len(numericHint) = 0 Then numericHint = "Load to Simulator checks the generated ASM."
-        PaintCppStatus ws, "ASM PREVIEW READY", numericHint, False
+        If usedGcc Then
+            ws.Range("B11").Value2 = "GCC -> Byte Bakers ASM"
+            PaintCppStatus ws, "GCC ASM READY", numericHint, False
+        Else
+            ws.Range("B11").Value2 = "Generated from C++"
+            If Len(numericHint) = 0 Then numericHint = "Compile & Load checks the generated ASM."
+            PaintCppStatus ws, "ASM PREVIEW READY", numericHint, False
+        End If
         PrepareCppSource = True
     Else
         asm.ClearContents
-        If badLine > 0 Then
+        If usedGcc Then
+            ws.Range("B11").Value2 = "Fix the C++ error, then use Compile & Load."
+            PaintCppStatus ws, "GCC COMPILE ERROR", issue, True
+        ElseIf badLine > 0 Then
             ws.Range("B11").Value2 = "Fix the C++ error to preview ASM."
             PaintCppStatus ws, "C++ ERROR", issue, True
         Else
@@ -253,6 +246,15 @@ Public Function PrepareCppSource(ByVal ws As Worksheet, ByRef preview As Variant
         End If
     End If
 End Function
+
+Public Sub ShowProgramLoaded(ByVal ws As Worksheet)
+    Dim detail As String
+    detail = "Open Simulator to Run or Step."
+    If IsCppEditorActive(ws) And Len(gccDraft) > 0 And Len(gccHint) > 0 Then
+        detail = gccHint & "  |  " & detail
+    End If
+    PaintCppStatus ws, "LOADED IN SIMULATOR", detail, False
+End Sub
 
 Private Sub SetSourceMode(ByVal ws As Worksheet, ByVal mode As String)
     Dim wasCpp As Boolean
@@ -268,9 +270,6 @@ Private Sub SetSourceMode(ByVal ws As Worksheet, ByVal mode As String)
         ws.Range(ACTIVE_MODE).ClearContents
     End If
     If ws.Range(MODE_PICKER).Value2 <> mode Then ws.Range(MODE_PICKER).Value2 = mode
-    On Error Resume Next
-    ws.Shapes("btn_LGcc").Visible = IIf(mode = MODE_CPP, msoTrue, msoFalse)
-    On Error GoTo 0
 End Sub
 
 Private Sub PaintCppStatus(ByVal ws As Worksheet, ByVal title As String, _
