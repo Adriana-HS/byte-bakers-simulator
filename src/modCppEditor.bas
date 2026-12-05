@@ -92,7 +92,7 @@ Public Sub BuildCppEditor(ByVal ws As Worksheet)
         .Validation.ShowError = True
         If IsEmpty(.Value2) Then .Value2 = MODE_ASM
     End With
-    ws.Range("E10").Value2 = "Paste a uint8_t fragment or an int main() example."
+    ws.Range("E10").Value2 = "uint8_t: +=, -=  |  int main(): +, -, * (0 to 255)"
     ws.Range("E10").Font.Size = 10
     With ws.Range("D11:E11")
         .Font.Bold = True

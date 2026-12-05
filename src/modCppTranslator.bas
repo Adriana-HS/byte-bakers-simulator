@@ -97,9 +97,9 @@ End Function
 Private Function TranslateIntMain(ByVal lines As Variant, ByRef code() As Variant, _
         ByRef sourceMap() As Variant, ByRef count As Long, ByRef issue As String, ByRef badLine As Long) As Boolean
     Dim tokens As Collection, variables As Object
-    Dim signature As Object, declaration As Object, literal As Object, addition As Object, returnZero As Object, matches As Object
-    Dim token As Variant, leftValue As Variant, rightValue As Variant
-    Dim statement As String, variable As String, expression As String, destination As String
+    Dim signature As Object, declaration As Object, literal As Object, arithmetic As Object, returnZero As Object, matches As Object
+    Dim token As Variant
+    Dim statement As String, variable As String, expression As String, destination As String, operand As String
     Dim value As Integer, i As Long
 
     Set tokens = IntMainTokens(lines)
@@ -121,7 +121,8 @@ Private Function TranslateIntMain(ByVal lines As Variant, ByRef code() As Varian
     Set variables = CreateObject("Scripting.Dictionary")
     Set declaration = CppPattern("^int +(" & CPP_NAME & ") *= *([^;]+);$")
     Set literal = CppPattern("^(" & CPP_LITERAL & ")$")
-    Set addition = CppPattern("^(" & CPP_NAME & ") *[+] *(" & CPP_NAME & ")$")
+    operand = "(" & CPP_NAME & "|" & CPP_LITERAL & ")"
+    Set arithmetic = CppPattern("^" & operand & "(?: *([+*-]) *" & operand & ")?$")
     Set returnZero = CppPattern("^return +0 *;$")
     For i = 3 To tokens.Count - 1
         token = tokens(i)
@@ -130,7 +131,7 @@ Private Function TranslateIntMain(ByVal lines As Variant, ByRef code() As Varian
         If i = tokens.Count - 1 And returnZero.Test(statement) Then Exit For
 
         Set matches = declaration.Execute(statement)
-        issue = "Use int name = literal; or int name = left + right;"
+        issue = "Use int name = value; with a literal, a variable, or two operands joined by +, - or *."
         If matches.Count = 0 Then Exit Function
         variable = matches(0).SubMatches(0)
         expression = Trim$(matches(0).SubMatches(1))
@@ -144,29 +145,10 @@ Private Function TranslateIntMain(ByVal lines As Variant, ByRef code() As Varian
         End If
         destination = RegName(CInt(variables.Count))
 
-        If literal.Test(expression) Then
-            If Not ReadByteLiteral(expression, value) Then
-                issue = "The int value must fit in one byte (0 to 255)."
-                Exit Function
-            End If
-            EmitCppInstruction code, sourceMap, count, "MOV " & destination & ", " & value, badLine, statement
-        Else
-            Set matches = addition.Execute(expression)
-            If matches.Count = 0 Then Exit Function
-            If Not variables.Exists(matches(0).SubMatches(0)) Or Not variables.Exists(matches(0).SubMatches(1)) Then
-                issue = "Declare both operands before adding them."
-                Exit Function
-            End If
-            leftValue = variables(matches(0).SubMatches(0))
-            rightValue = variables(matches(0).SubMatches(1))
-            value = leftValue(1) + rightValue(1)
-            If value > BYTE_MAX Then
-                issue = "The int sum exceeds 255 and needs more than one byte."
-                Exit Function
-            End If
-            EmitCppInstruction code, sourceMap, count, "MOV " & destination & ", " & leftValue(0), badLine, statement
-            EmitCppInstruction code, sourceMap, count, "ADD " & destination & ", " & rightValue(0), badLine, statement
-        End If
+        Set matches = arithmetic.Execute(expression)
+        If matches.Count = 0 Then Exit Function
+        If Not EmitIntExpression(matches(0), literal, variables, destination, code, sourceMap, count, _
+                badLine, statement, value, issue) Then Exit Function
         variables.Add variable, Array(destination, value)
     Next i
     If variables.Count = 0 Then
@@ -174,6 +156,84 @@ Private Function TranslateIntMain(ByVal lines As Variant, ByRef code() As Varian
         Exit Function
     End If
     TranslateIntMain = True
+End Function
+
+Private Function EmitIntExpression(ByVal expression As Object, ByVal literal As Object, ByVal variables As Object, _
+        ByVal destination As String, ByRef code() As Variant, ByRef sourceMap() As Variant, ByRef count As Long, _
+        ByVal lineNo As Long, ByVal statement As String, ByRef value As Integer, ByRef issue As String) As Boolean
+    Dim leftValue As Integer, rightValue As Integer, result As Long, repeats As Long, i As Long
+    Dim initialOperand As String, arithmeticOperand As String, operation As String, mnemonic As String
+
+    If Not ResolveIntOperand(expression.SubMatches(0), literal, variables, initialOperand, leftValue, issue) Then Exit Function
+    operation = expression.SubMatches(1)
+    If Len(operation) > 0 Then
+        If Not ResolveIntOperand(expression.SubMatches(2), literal, variables, arithmeticOperand, rightValue, issue) Then Exit Function
+    End If
+
+    Select Case operation
+        Case "+"
+            result = leftValue + rightValue
+            mnemonic = "ADD"
+            repeats = 1
+        Case "-"
+            result = leftValue - rightValue
+            mnemonic = "SUB"
+            repeats = 1
+        Case "*"
+            result = CLng(leftValue) * rightValue
+            mnemonic = "ADD"
+            ' Each declaration has a known byte value. Use the smaller factor to bound the instruction count.
+            If result = 0 Then
+                initialOperand = "0"
+            ElseIf leftValue <= rightValue Then
+                initialOperand = arithmeticOperand
+                repeats = leftValue - 1
+            Else
+                repeats = rightValue - 1
+            End If
+            arithmeticOperand = initialOperand
+        Case Else
+            result = leftValue
+    End Select
+
+    If result < 0 Then
+        issue = "The int result is below 0. This demo accepts values from 0 to 255."
+        Exit Function
+    End If
+    If result > BYTE_MAX Then
+        issue = "The int result exceeds 255 and needs more than one byte."
+        Exit Function
+    End If
+    If count + 1 + repeats >= UBound(code, 1) Then
+        issue = "The translated program no longer fits in the ASM editor."
+        Exit Function
+    End If
+    EmitCppInstruction code, sourceMap, count, "MOV " & destination & ", " & initialOperand, lineNo, statement
+    For i = 1 To repeats
+        EmitCppInstruction code, sourceMap, count, mnemonic & " " & destination & ", " & arithmeticOperand, lineNo, statement
+    Next i
+    value = CInt(result)
+    EmitIntExpression = True
+End Function
+
+Private Function ResolveIntOperand(ByVal operand As String, ByVal literal As Object, ByVal variables As Object, _
+        ByRef asm As String, ByRef value As Integer, ByRef issue As String) As Boolean
+    Dim variableInfo As Variant
+    If literal.Test(operand) Then
+        If Not ReadByteLiteral(operand, value) Then
+            issue = "The int value must fit in one byte (0 to 255)."
+            Exit Function
+        End If
+        asm = CStr(value)
+    ElseIf variables.Exists(operand) Then
+        variableInfo = variables(operand)
+        asm = variableInfo(0)
+        value = variableInfo(1)
+    Else
+        issue = "Declare " & operand & " before using it."
+        Exit Function
+    End If
+    ResolveIntOperand = True
 End Function
 
 Private Function IntMainTokens(ByVal lines As Variant) As Collection
