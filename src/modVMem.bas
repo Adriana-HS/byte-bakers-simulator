@@ -148,7 +148,7 @@ End Sub
 
 ' ---------- TESTS ----------
 ' Run with F5 (cursor inside the Sub) and watch the Immediate window (Ctrl+G)
-Public Sub Test_VMem()
+Public Function Test_VMem() As Long
     Dim fails As Integer, i As Integer, ws As Worksheet, ok As Boolean
     Dim blk(0 To 2) As Integer
     Set ws = GetVMemSheet()
@@ -219,7 +219,8 @@ Public Sub Test_VMem()
     ClearVMem
     For i = 0 To 7 * PAGE_SIZE - 1: RAM(i) = 0: Next i
     Debug.Print IIf(fails = 0, "Test_VMem: ALL OK", "Test_VMem: " & fails & " FAIL(S)")
-End Sub
+    Test_VMem = fails
+End Function
 
 ' For the PR screenshot: fills VMem with the pattern 00..FF (twice)
 ' and draws the grid. Then type ClearVMem in the Immediate window to leave it at zeros.

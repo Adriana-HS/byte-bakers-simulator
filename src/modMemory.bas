@@ -50,7 +50,7 @@ Public Sub MemWrite(ByVal vaddr As Integer, ByVal value As Integer)
 End Sub
 
 ' ---------- TEST ----------
-Public Sub Test_MemAccess()
+Public Function Test_MemAccess() As Long
     Dim fails As Integer
     InitPageTable
     With PageTable(13)
@@ -81,4 +81,5 @@ Public Sub Test_MemAccess()
 
     InitPageTable
     Debug.Print IIf(fails = 0, "Test_MemAccess: ALL OK", "Test_MemAccess: " & fails & " FAIL(S)")
-End Sub
+    Test_MemAccess = fails
+End Function
