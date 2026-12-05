@@ -92,7 +92,7 @@ Public Sub BuildCppEditor(ByVal ws As Worksheet)
         .Validation.ShowError = True
         If IsEmpty(.Value2) Then .Value2 = MODE_ASM
     End With
-    ws.Range("E10").Value2 = "uint8_t: +=, -=  |  int main(): +, -, * (0 to 255)"
+    ws.Range("E10").Value2 = "int / float: + - * /  |  float in 0.25 steps"
     ws.Range("E10").Font.Size = 10
     With ws.Range("D11:E11")
         .Font.Bold = True
@@ -176,7 +176,7 @@ Public Function PrepareCppSource(ByVal ws As Worksheet, ByRef preview As Variant
     Dim editor As OLEObject
     Dim asm As Range
     Dim output As Variant
-    Dim issue As String
+    Dim issue As String, numericHint As String
     Dim badLine As Long
 
     If Not IsCppEditorActive(ws) Then
@@ -193,10 +193,11 @@ Public Function PrepareCppSource(ByVal ws As Worksheet, ByRef preview As Variant
     Set asm = ws.Range(ASM_EDITOR)
     asm.Interior.Color = CLR_TEXT
     asm.Font.Bold = False
-    If TranslateCpp(CStr(editor.Object.Text), asm.Rows.Count, output, preview, issue, badLine) Then
+    If TranslateCpp(CStr(editor.Object.Text), asm.Rows.Count, output, preview, issue, badLine, numericHint) Then
         asm.Value2 = output
         ws.Range("B11").Value2 = "Generated from C++"
-        PaintCppStatus ws, "ASM PREVIEW READY", "Load to Simulator checks the generated ASM.", False
+        If Len(numericHint) = 0 Then numericHint = "Load to Simulator checks the generated ASM."
+        PaintCppStatus ws, "ASM PREVIEW READY", numericHint, False
         PrepareCppSource = True
     Else
         asm.ClearContents
