@@ -345,12 +345,19 @@ Public Sub InspectSimulatorComponent()
         Case "MDR": detail = "MDR = " & MapHex(CPU.MDR, 2) & "  /  Memory data"
         Case "PADDR": detail = "PADDR = " & MapHex(CPU.PADDR, 2) & "  /  Physical address"
         Case "ALU", "TA", "TB": detail = "ALU operands   TA " & MapHex(CPU.TA, 2) & "   TB " & MapHex(CPU.TB, 2)
-        Case "INT_ADDR": detail = "INT_ADDR  /  " & MapHex(Bus.IntAddr, 3) & "  /  9 bits"
-        Case "ADDR": detail = "ADDR  /  " & MapHex(Bus.ExtAddr, 2) & "  /  8 bits"
+        Case "INT_ADDR"
+            detail = "INT_ADDR [9]  " & MapHex(Bus.IntAddr, 3) & "  |  PC or IR -> MAR / PC"
+        Case "ADDR"
+            detail = "ADDR [8]  " & MapHex(Bus.ExtAddr, 2) & "  |  MMU -> cache, RAM or mapped I/O"
         Case "INT_DATA", "DATA"
             value = HIGH_Z
             If Bus.Internal = (key = "INT_DATA") Then value = Bus.Data
-            detail = key & "  /  " & MapHex(value, 2) & "  /  8 bits"
+            detail = key & " [8]  " & MapHex(value, 2)
+            If key = "INT_DATA" Then
+                detail = detail & "  |  Registers, IR/MDR and ALU"
+            Else
+                detail = detail & "  |  CPU <-> cache, RAM or I/O"
+            End If
         Case "MMU", "Swap", "MappedIO"
             NavigateSimulatorMap "VMem"
             If ReadSimulatorMemoryAccess(vaddr, paddr, value, target) Then
@@ -408,8 +415,9 @@ Public Sub RefreshSimulatorMap()
     fault = SimulatorPageFaultText()
     memoryText = "MMU / cache / RAM  |  Waiting for a memory access."
     If ReadSimulatorMemoryAccess(vaddr, paddr, value, target) Then
-        memoryText = "MMU  VPN " & (vaddr \ PAGE_SIZE) & " + " & (vaddr Mod PAGE_SIZE) & " -> PFN " & (paddr \ PAGE_SIZE) & _
-            "  |  " & MapHex(vaddr, 3) & " -> " & MapHex(paddr, 2) & "  |  " & target & "  " & MapHex(value, 2)
+        memoryText = "MMU  P" & (vaddr \ PAGE_SIZE) & " -> F" & (paddr \ PAGE_SIZE) & _
+            "  |  " & MapHex(vaddr, 3) & " -> " & MapHex(paddr, 2) & "  |  " & PhysicalAddressSum(vaddr, paddr) & _
+            "  |  " & target & "  " & MapHex(value, 2)
         If Not SimulatorMemoryAccessIsCurrent() Then memoryText = "Last access  |  " & memoryText
     End If
     If Len(fault) > 0 Then memoryText = memoryText & vbLf & fault
@@ -434,7 +442,7 @@ Public Sub RefreshSimulatorMap()
     End If
 
 
-    If Bus.IntAddr <> HIGH_Z Then DrawMapRoute "address_internal", DriverShape(Bus.Ctrl), ReceiverShape(Bus.Ctrl), "INT_ADDR", CLR_ACTIVE
+    If Bus.IntAddr <> HIGH_Z Then DrawMapRoute "address_internal", DriverShape(Bus.Ctrl), ReceiverShape(Bus.Ctrl), "INT_ADDR", CLR_LOAD
     If memoryAddressActive Then ShowMapAddressPath ws, target
     If Bus.Data <> HIGH_Z Then
         sourceNode = DriverShape(Bus.Ctrl)
@@ -460,12 +468,17 @@ Public Sub RefreshSimulatorMap()
     End If
 End Sub
 
-Private Sub RefreshExternalMemoryBuses(ByVal target As String, ByVal addressActive As Boolean, ByVal writing As Boolean)
+Private Sub RefreshExternalMemoryBuses(ByVal target As String, ByVal addressActive As Boolean, ByVal writing As Boolean, _
+        Optional ByVal showData As Boolean = True)
     Dim addrCaption As String, dataCaption As String, operation As String
     Dim dataActive As Boolean
     addrCaption = "ADDR [8]   MMU -> memory"
     dataCaption = "DATA [8]   LOAD: memory -> MDR  |  STORE: MDR -> memory"
-    dataActive = addressActive And Bus.Data <> HIGH_Z And (Bus.Ctrl And (SIG_MEM_R Or SIG_MEM_W)) <> 0
+    dataActive = showData And addressActive And Bus.Data <> HIGH_Z And (Bus.Ctrl And (SIG_MEM_R Or SIG_MEM_W)) <> 0
+    If Not showData Then
+        dataCaption = "DATA [8]   Address stage"
+        If Not addressActive Then addrCaption = "ADDR [8]   Waiting for MMU translation"
+    End If
     If addressActive Then addrCaption = "ADDR [8]   " & MapHex(Bus.ExtAddr, 2) & "   MMU -> " & target
     If dataActive Then
         If writing Then
@@ -547,34 +560,76 @@ End Sub
 Public Sub AnimateSimulatorMemoryAccess()
     Dim ws As Worksheet, vaddr As Integer, paddr As Integer, value As Integer, target As String
     Dim dataX() As Single, dataY() As Single, victim As Integer
-    Dim stepClock As Long, wasRunning As Boolean
+    Dim stepClock As Long, arrivalMs As Long, wasRunning As Boolean, writing As Boolean
+    Dim physicalWires As Variant, brief As String
 
     If AnimDelay <= 0 Or Bus.ExtAddr = HIGH_Z Then Exit Sub
-    If Not HasSimulatorMemoryMap() Then Exit Sub
+    If Not HasSimulatorMemoryMap() Or Not SimulatorMemoryAccessIsCurrent() Then Exit Sub
     If Not ReadSimulatorMemoryAccess(vaddr, paddr, value, target) Then Exit Sub
     Set ws = ThisWorkbook.Worksheets(SH_SIM)
     If Not ActiveSheet Is ws Then Exit Sub
     stepClock = Clock
     wasRunning = RunFlag
+    writing = (Bus.Ctrl And SIG_MEM_W) <> 0
+    physicalWires = PhysicalAddressWires(target, SimulatorMemoryAccessKind() = "FETCH")
+    brief = ws.Shapes("map_step").TextFrame2.TextRange.Text
 
-    MoveMapToken ws, "virtual", MapHex(vaddr, 3), VirtualAddressWires()
-    If MemoryAnimationInterrupted(stepClock, wasRunning) Then Exit Sub
+    On Error GoTo Finish
+    ShowMemoryAnimationStage ws, physicalWires, target, writing, False, False
+    UI_SetText "map_step", "VA " & MapHex(vaddr, 3) & "  |  P" & (vaddr \ PAGE_SIZE) & _
+        "  offset " & MapHex(vaddr Mod PAGE_SIZE, 2) & "  |  MAR -> MMU"
+    MoveMapToken ws, "virtual", "VA " & MapHex(vaddr, 3), VirtualAddressWires()
+    If MemoryAnimationInterrupted(stepClock, wasRunning) Then GoTo Finish
 
     If Len(SimulatorPageFaultText()) > 0 Then
         victim = SimulatorDirtyPageVictim()
         If victim >= 0 Then MoveMapToken ws, "writeback", "P" & victim, Array("swap_write")
-        If MemoryAnimationInterrupted(stepClock, wasRunning) Then Exit Sub
+        If MemoryAnimationInterrupted(stepClock, wasRunning) Then GoTo Finish
         UI_MoveTokenViaBus "map_value_reload", "map_node_Swap", "map_node_RAM", vbNullString, _
             "P" & (vaddr \ PAGE_SIZE), CLR_LOAD, True
-        If MemoryAnimationInterrupted(stepClock, wasRunning) Then Exit Sub
+        If MemoryAnimationInterrupted(stepClock, wasRunning) Then GoTo Finish
     End If
 
-    MoveMapToken ws, "physical", MapHex(paddr, 2), PhysicalAddressWires(target, SimulatorMemoryAccessKind() = "FETCH")
-    If MemoryAnimationInterrupted(stepClock, wasRunning) Or Bus.Data = HIGH_Z Then Exit Sub
+    ShowMemoryAnimationStage ws, physicalWires, target, writing, True, False
+    UI_SetText "map_step", "ADDR [8]  |  " & PhysicalAddressSum(vaddr, paddr) & "  |  MMU -> " & target
+    arrivalMs = AnimDelay + 100
+    If arrivalMs > 350 Then arrivalMs = 350
+    MoveMapToken ws, "physical", "PA " & MapHex(paddr, 2), physicalWires, arrivalMs
+    If MemoryAnimationInterrupted(stepClock, wasRunning) Or Bus.Data = HIGH_Z Then GoTo Finish
 
-    MapMemoryDataPoints ws, target, (Bus.Ctrl And SIG_MEM_W) <> 0, dataX, dataY
+    ShowMemoryAnimationStage ws, physicalWires, target, writing, True, True
+    UI_SetText "map_step", brief
+    MapMemoryDataPoints ws, target, writing, dataX, dataY
     UI_MoveTokenAlongPoints ws, "map_value_data", MapHex(value, 2), CLR_ACTIVE, dataX, dataY
+
+Finish:
+    On Error Resume Next
+    If Clock = stepClock Then
+        ShowMemoryAnimationStage ws, physicalWires, target, writing, True, True
+        UI_SetText "map_step", brief
+    End If
 End Sub
+
+Private Sub ShowMemoryAnimationStage(ByVal ws As Worksheet, ByVal keys As Variant, ByVal target As String, _
+        ByVal writing As Boolean, ByVal physicalVisible As Boolean, ByVal dataVisible As Boolean)
+    Dim key As Variant
+    On Error Resume Next
+    For Each key In keys
+        ws.Shapes(ROUTE_PREFIX & "address_" & key).Visible = IIf(physicalVisible, msoTrue, msoFalse)
+    Next key
+    ws.Shapes(ROUTE_PREFIX & "data").Visible = IIf(dataVisible, msoTrue, msoFalse)
+    ws.Shapes(ROUTE_PREFIX & "data_direction").Visible = IIf(dataVisible, msoTrue, msoFalse)
+    UI_SetFill PFX_WIRE & "ADDR", IIf(physicalVisible, CLR_LOAD, CLR_HIGHZ)
+    UI_SetFill PFX_WIRE & "DATA", IIf(dataVisible And Bus.Data <> HIGH_Z, CLR_ACTIVE, CLR_HIGHZ)
+    UI_SetText "val_EXT_ADDR", "ADDR " & IIf(physicalVisible, MapHex(Bus.ExtAddr, 2), "wait")
+    UI_SetText "val_DATA", "DATA " & IIf(dataVisible, MapHex(Bus.Data, 2), "wait")
+    RefreshExternalMemoryBuses target, physicalVisible, writing, dataVisible
+End Sub
+
+Private Function PhysicalAddressSum(ByVal vaddr As Integer, ByVal paddr As Integer) As String
+    PhysicalAddressSum = MapHex((paddr \ PAGE_SIZE) * PAGE_SIZE, 2) & " + " & _
+        MapHex(vaddr Mod PAGE_SIZE, 2) & " = " & MapHex(paddr, 2)
+End Function
 
 ' The passive diagram, active arrow and animation all use the same ports.
 Private Sub MemoryDataPort(ByVal ws As Worksheet, ByVal target As String, _
@@ -623,7 +678,8 @@ Private Function MemoryAnimationInterrupted(ByVal stepClock As Long, ByVal wasRu
 End Function
 
 ' Follow the same ordered connectors that the current address arrow highlights.
-Private Sub MoveMapToken(ByVal ws As Worksheet, ByVal name As String, ByVal caption As String, ByVal keys As Variant)
+Private Sub MoveMapToken(ByVal ws As Worksheet, ByVal name As String, ByVal caption As String, ByVal keys As Variant, _
+        Optional ByVal arrivalMs As Long = 0)
     Dim xs() As Single, ys() As Single, wire As Shape, key As Variant
     Dim point As Long, x1 As Single, y1 As Single, x2 As Single, y2 As Single, reverse As Boolean
 
@@ -642,7 +698,7 @@ Private Sub MoveMapToken(ByVal ws As Worksheet, ByVal name As String, ByVal capt
         xs(point + 1) = IIf(reverse, x1, x2): ys(point + 1) = IIf(reverse, y1, y2)
         point = point + 2
     Next key
-    UI_MoveTokenAlongPoints ws, "map_value_" & name, caption, CLR_LOAD, xs, ys
+    UI_MoveTokenAlongPoints ws, "map_value_" & name, caption, CLR_LOAD, xs, ys, arrivalMs
 End Sub
 
 Private Function DescribeMapStep(ByVal transfer As String) As String

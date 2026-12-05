@@ -248,8 +248,10 @@ Public Sub UI_AnimateTransfer(ByVal fromShape As String, ByVal toShape As String
     UI_Badge "en", fromShape, "EN", CLR_ACTIVE
     UI_Wait
 
-    ' Beat 2: the bus carries the value
-    If Len(busWire) > 0 Then UI_SetFill busWire, CLR_ACTIVE
+    ' Beat 2: the bus carries the value. Address lanes use amber throughout the map.
+    If Len(busWire) > 0 Then
+        UI_SetFill busWire, IIf(busWire = PFX_WIRE & "INT_ADDR" Or busWire = PFX_WIRE & "ADDR", CLR_LOAD, CLR_ACTIVE)
+    End If
 
     ' Beat 3: the value token travels along the bus
     UI_MoveTokenViaBus "tok", fromShape, toShape, busWire, value
@@ -295,7 +297,7 @@ Public Sub UI_MoveTokenViaBus(ByVal tokenName As String, ByVal fromShape As Stri
 End Sub
 
 Public Sub UI_MoveTokenAlongPoints(ByVal ws As Worksheet, ByVal tokenName As String, ByVal label As String, _
-        ByVal color As Long, ByRef xs() As Single, ByRef ys() As Single)
+        ByVal color As Long, ByRef xs() As Single, ByRef ys() As Single, Optional ByVal arrivalMs As Long = 0)
     Dim tk As Shape, seg As Long, i As Long, steps As Long
     Dim segLen As Single, totalLen As Single, width As Single
     Dim travelMs As Long, stepClock As Long, waitMs As Long, wasRunning As Boolean
@@ -312,6 +314,11 @@ Public Sub UI_MoveTokenAlongPoints(ByVal ws As Worksheet, ByVal tokenName As Str
     width = IIf(Len(label) > 5, 56, 40)
     On Error GoTo Cleanup
     Set tk = UI_AddBox(ws, ANIM_PFX & tokenName, xs(0) - width / 2, ys(0) - 10, width, 20, label, color)
+    With tk.Line
+        .Visible = msoTrue
+        .ForeColor.RGB = CLR_TEXT
+        .Weight = 1.25
+    End With
     With tk.TextFrame2
         .MarginLeft = 1
         .MarginRight = 1
@@ -332,6 +339,7 @@ Public Sub UI_MoveTokenAlongPoints(ByVal ws As Worksheet, ByVal tokenName As Str
             Next i
         End If
     Next seg
+    If arrivalMs > 0 And Clock = stepClock And (Not wasRunning Or RunFlag) Then UI_Wait arrivalMs
 
 Cleanup:
     On Error Resume Next

@@ -60,7 +60,7 @@ Public Sub DriveIntAddrBus(ByVal source As String, ByVal vaddr As Integer)
     Bus.IntAddr = Wrap9(CLng(vaddr))
     Bus.AddrDriver = source
     UI_Highlight PFX_BUF & source, CLR_ACTIVE
-    UI_Highlight PFX_WIRE & "INT_ADDR", CLR_ACTIVE
+    UI_Highlight PFX_WIRE & "INT_ADDR", CLR_LOAD
 End Sub
 
 ' ---------------------------------------------------------------------
@@ -68,7 +68,7 @@ End Sub
 ' ---------------------------------------------------------------------
 Public Sub DriveExtAddrBus(ByVal paddr As Integer)
     Bus.ExtAddr = Wrap8(CLng(paddr))
-    UI_Highlight PFX_WIRE & "ADDR", CLR_ACTIVE
+    UI_Highlight PFX_WIRE & "ADDR", CLR_LOAD
 End Sub
 
 ' ---------------------------------------------------------------------

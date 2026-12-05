@@ -102,7 +102,7 @@ Public Sub BuildCPUPanel(ByVal ws As Worksheet)
 
     ' --- Buses. Label, then a full horizontal wire the arrow can follow. ---
     y = PANEL_T + 216
-    AddBox ws, "lbl_Buses", PANEL_L, y, 250, 12, "BUSES    INT 9-bit     EXT 8-bit", CLR_CHIP
+    AddBox ws, "lbl_Buses", PANEL_L, y, 250, 12, "BUSES  /  INT_ADDR 9-bit  /  OTHER LANES 8-bit", CLR_CHIP
     y = y + 14
     AddBusRow ws, "val_INT_ADDR", "INT HiZ", PFX_WIRE & "INT_ADDR", y
     y = y + 14
@@ -258,20 +258,19 @@ Public Sub RefreshCPUPanel()
     UI_SetHighZ PFX_WIRE & "DATA"
 
     ' Bus values
-    UI_SetText "val_INT_ADDR", "INT " & BusHex(Bus.IntAddr, True)
-    UI_SetText "val_EXT_ADDR", "EXT " & BusHex(Bus.ExtAddr, False)
-    UI_SetText "val_INT_DATA", "ID " & IIf(Bus.Internal, BusHex(Bus.Data, False), "HiZ")
-    UI_SetText "val_DATA", "D " & IIf(Not Bus.Internal And Bus.Data <> HIGH_Z, BusHex(Bus.Data, False), _
-        IIf(Bus.Data = HIGH_Z, "HiZ", BusHex(Bus.Data, False)))
+    UI_SetText "val_INT_ADDR", "INT_ADDR " & BusHex(Bus.IntAddr, True)
+    UI_SetText "val_EXT_ADDR", "ADDR " & BusHex(Bus.ExtAddr, False)
+    UI_SetText "val_INT_DATA", "INT_DATA " & IIf(Bus.Internal, BusHex(Bus.Data, False), "HiZ")
+    UI_SetText "val_DATA", "DATA " & IIf(Bus.Internal, "HiZ", BusHex(Bus.Data, False))
 
     ' Active address driver
     If Len(Bus.AddrDriver) > 0 And Bus.IntAddr <> HIGH_Z Then
         UI_Highlight PFX_BUF & Bus.AddrDriver, CLR_ACTIVE
         UI_SetText PFX_BUF & Bus.AddrDriver, ">"
-        UI_Highlight PFX_WIRE & "INT_ADDR", CLR_ACTIVE
+        UI_Highlight PFX_WIRE & "INT_ADDR", CLR_LOAD
     End If
     If Bus.ExtAddr <> HIGH_Z Then
-        UI_Highlight PFX_WIRE & "ADDR", CLR_ACTIVE
+        UI_Highlight PFX_WIRE & "ADDR", CLR_LOAD
     End If
 
     ' Active data driver (coral) + wire
