@@ -5,6 +5,9 @@ Private Const HEADER_ROWS As Long = 7
 Private Const BODY_SHIFT As Single = 86
 Private Const MAP_WIDTH As Single = 1296
 Private Const ROUTE_PREFIX As String = "anim_map_"
+Private Const DATA_RAIL_Y As Single = 282
+Private Const DATA_BRIDGE_X As Single = 672
+Private Const MDR_DATA_TAP_X As Single = 321
 
 Private lastRoute As String
 
@@ -55,10 +58,10 @@ Public Sub BuildSimulatorMap(ByVal ws As Worksheet)
     ws.Shapes("hdr_CTRL").Width = 158
     UI_SetText "mini_title", "RAM frames / 8 x 32 B  |  Amber: active frame  /  Gray outline: selected"
     ' Place the hierarchy above the existing frame overview.
-    Place ws.Shapes("mini_title"), 699, 289, 587, 19
+    Place ws.Shapes("mini_title"), 699, 307, 587, 18
     For i = 0 To NUM_FRAMES - 1
-        ws.Shapes("mini_" & i).Top = 311 + (i \ 4) * 54
-        ws.Shapes("mini_" & i).Height = 45
+        ws.Shapes("mini_" & i).Top = 327 + (i \ 4) * 46
+        ws.Shapes("mini_" & i).Height = 38
     Next i
     Place ws.Shapes("mini_info"), 698, 421, 390, 26
     LinkCard ws, "map_policy_FIFO", 1095, 421, 94, 26, "FIFO", "SetSimulatorReplacementPolicy"
@@ -87,6 +90,7 @@ Public Sub BuildSimulatorMap(ByVal ws As Worksheet)
     MapJunction ws, "l1", 840, 201
     MapJunction ws, "l2", 980, 201
     BuildVirtualAddressPath ws
+    BuildExternalMemoryBuses ws
 
     Card ws, "map_lanes", 698, 518, 600, 46, "", CLR_BG
     Card ws, "map_memory", 698, 573, 600, 46, "", CLR_BG
@@ -129,6 +133,50 @@ Private Sub BuildVirtualAddressPath(ByVal ws As Worksheet)
     MapWire ws, "mmu_out_cpu", 656, 201, 660, 201, False
     MapWire ws, "mmu_gap", 660, 201, 680, 201, False
     MapWire ws, "mmu_in", 680, 201, 698, 201
+End Sub
+
+Private Sub BuildExternalMemoryBuses(ByVal ws As Worksheet)
+    Dim target As Variant, x As Single, y As Single, tap As Single, rightmost As Single
+    Dim wire As Shape, mdr As Shape, busY As Single, crossY As Single, segmentY As Single
+    Card ws, "map_addr_lane", 1001, 151, 292, 20, "", CLR_BG
+    Card ws, "map_data_lane", 698, 287, 595, 19, "", CLR_BG
+
+    For Each target In Array("I/O", "L1I", "L1D", "L2", "RAM")
+        MemoryDataPort ws, CStr(target), x, y, tap
+        If x <> tap Then MapWire ws, "data_port_" & target, x, y, tap, y, False
+        If target = "L1I" Then
+            ' This tap crosses L2's address inlet without connecting to it.
+            crossY = ws.Shapes("map_connection_l2_in").Top
+            MapWire ws, "data_tap_upper", tap, y, tap, crossY - 4, False
+            y = crossY + 4
+        End If
+        MapWire ws, "data_tap_" & target, tap, y, tap, DATA_RAIL_Y, False
+        If tap > rightmost Then rightmost = tap
+    Next target
+
+    MapWire ws, "data_rail", 681, DATA_RAIL_Y, rightmost, DATA_RAIL_Y, False
+    MapWire ws, "data_rail_gap", DATA_BRIDGE_X, DATA_RAIL_Y, 681, DATA_RAIL_Y, False
+    For Each target In Array("I/O", "L1I", "L1D", "L2", "RAM")
+        MemoryDataPort ws, CStr(target), x, y, tap
+        MapJunction ws, "data_" & target, tap, DATA_RAIL_Y, CLR_HIGHZ
+    Next target
+
+    Set wire = ws.Shapes(PFX_WIRE & "DATA")
+    Set mdr = ws.Shapes(PFX_REG & "MDR")
+    busY = wire.Top + wire.Height / 2
+    y = mdr.Top + mdr.Height - 4
+    MapWire ws, "data_bridge", DATA_BRIDGE_X, DATA_RAIL_Y, DATA_BRIDGE_X, busY, False
+    MapWire ws, "data_cpu_gap", 660, busY, DATA_BRIDGE_X, busY, False
+    MapWire ws, "data_cpu", wire.Left + wire.Width, busY, 660, busY, False
+    MapWire ws, "data_mdr", mdr.Left + mdr.Width, y, MDR_DATA_TAP_X, y, False
+    segmentY = y
+    For Each target In Array("INT_ADDR", "ADDR", "INT_DATA")
+        crossY = ws.Shapes(PFX_WIRE & target).Top
+        MapWire ws, "data_mdr_before_" & target, MDR_DATA_TAP_X, segmentY, MDR_DATA_TAP_X, crossY - 3, False
+        segmentY = crossY + 3
+    Next target
+    MapWire ws, "data_mdr_tap", MDR_DATA_TAP_X, segmentY, MDR_DATA_TAP_X, busY, False
+    MapJunction ws, "data_mdr", MDR_DATA_TAP_X, busY, CLR_HIGHZ
 End Sub
 
 Private Sub BuildAluMap(ByVal ws As Worksheet)
@@ -245,11 +293,12 @@ Private Sub MapWire(ByVal ws As Worksheet, ByVal key As String, ByVal x1 As Sing
     If arrow Then item.Line.EndArrowheadStyle = msoArrowheadTriangle
 End Sub
 
-Private Sub MapJunction(ByVal ws As Worksheet, ByVal key As String, ByVal x As Single, ByVal y As Single)
+Private Sub MapJunction(ByVal ws As Worksheet, ByVal key As String, ByVal x As Single, ByVal y As Single, _
+        Optional ByVal color As Long = CLR_LOAD)
     With ws.Shapes.AddShape(msoShapeOval, x - 2, y - 2, 4, 4)
         .Name = "map_junction_" & key
         .Placement = xlFreeFloating
-        .Fill.ForeColor.RGB = CLR_LOAD
+        .Fill.ForeColor.RGB = color
         .Line.Visible = msoFalse
     End With
 End Sub
@@ -341,8 +390,7 @@ Public Sub RefreshSimulatorMap()
     Dim ws As Worksheet, brief As String, stepText As String, lanes As String, memoryText As String, fault As String
     Dim vaddr As Integer, paddr As Integer, value As Integer, internalData As Integer, externalData As Integer
     Dim target As String, sourceNode As String, receiver As String, stepId As String
-    Dim item As Shape
-    Dim dataX() As Single, dataY() As Single
+    Dim item As Shape, writing As Boolean, memoryAddressActive As Boolean
 
     Set ws = ThisWorkbook.Worksheets(SH_SIM)
     On Error Resume Next
@@ -367,6 +415,9 @@ Public Sub RefreshSimulatorMap()
     If Len(fault) > 0 Then memoryText = memoryText & vbLf & fault
     UI_SetText "map_memory", memoryText
     RefreshMemoryNodeColors target, Len(fault) > 0
+    writing = (Bus.Ctrl And SIG_MEM_W) <> 0
+    memoryAddressActive = SimulatorMemoryAccessIsCurrent() And Bus.ExtAddr <> HIGH_Z And Len(target) > 0
+    RefreshExternalMemoryBuses target, memoryAddressActive, writing
     UI_SetText "map_signals", "Control signals  /  " & ActiveSignals(Bus.Ctrl)
     stepText = CurrentTransferText()
     brief = DescribeMapStep(stepText)
@@ -384,16 +435,12 @@ Public Sub RefreshSimulatorMap()
 
 
     If Bus.IntAddr <> HIGH_Z Then DrawMapRoute "address_internal", DriverShape(Bus.Ctrl), ReceiverShape(Bus.Ctrl), "INT_ADDR", CLR_ACTIVE
-    If Bus.ExtAddr <> HIGH_Z And Len(target) > 0 Then
-        ShowMapAddressPath ws, target
-    End If
+    If memoryAddressActive Then ShowMapAddressPath ws, target
     If Bus.Data <> HIGH_Z Then
         sourceNode = DriverShape(Bus.Ctrl)
         receiver = ReceiverShape(Bus.Ctrl)
-        If Bus.ExtAddr <> HIGH_Z And Len(target) > 0 And (Bus.Ctrl And (SIG_MEM_R Or SIG_MEM_W)) <> 0 Then
-            MapMemoryDataPoints ws, target, (Bus.Ctrl And SIG_MEM_W) <> 0, dataX, dataY
-            Set item = UI_ShowArrowAlongPoints(ws, "map_data", dataX, dataY, CLR_ACTIVE)
-            item.Line.DashStyle = msoLineSolid
+        If memoryAddressActive And (Bus.Ctrl And (SIG_MEM_R Or SIG_MEM_W)) <> 0 Then
+            DrawMemoryDataPath ws, target, writing
         Else
             DrawMapRoute "data", sourceNode, receiver, IIf(Bus.Internal, "INT_DATA", "DATA"), CLR_ACTIVE
         End If
@@ -411,6 +458,42 @@ Public Sub RefreshSimulatorMap()
         DrawMapRoute "page_reload", "map_node_Swap", "map_node_RAM", vbNullString, CLR_LOAD
         If SimulatorDirtyPageVictim() >= 0 Then LightMapWires ws, Array("swap_write")
     End If
+End Sub
+
+Private Sub RefreshExternalMemoryBuses(ByVal target As String, ByVal addressActive As Boolean, ByVal writing As Boolean)
+    Dim addrCaption As String, dataCaption As String, operation As String
+    Dim dataActive As Boolean
+    addrCaption = "ADDR [8]   MMU -> memory"
+    dataCaption = "DATA [8]   LOAD: memory -> MDR  |  STORE: MDR -> memory"
+    dataActive = addressActive And Bus.Data <> HIGH_Z And (Bus.Ctrl And (SIG_MEM_R Or SIG_MEM_W)) <> 0
+    If addressActive Then addrCaption = "ADDR [8]   " & MapHex(Bus.ExtAddr, 2) & "   MMU -> " & target
+    If dataActive Then
+        If writing Then
+            dataCaption = "DATA [8]   " & MapHex(Bus.Data, 2) & "   STORE: MDR -> " & target
+        Else
+            operation = IIf(SimulatorMemoryAccessKind() = "FETCH", "FETCH", "LOAD")
+            dataCaption = "DATA [8]   " & MapHex(Bus.Data, 2) & "   " & operation & ": " & target & " -> MDR"
+        End If
+    End If
+    UI_SetText "map_addr_lane", addrCaption
+    UI_SetText "map_data_lane", dataCaption
+    UI_SetFill "map_addr_lane", IIf(addressActive, CLR_LOAD, CLR_BG)
+    UI_SetFill "map_data_lane", IIf(dataActive, CLR_ACTIVE, CLR_BG)
+End Sub
+
+Private Sub DrawMemoryDataPath(ByVal ws As Worksheet, ByVal target As String, ByVal writing As Boolean)
+    Dim xs() As Single, ys() As Single, arrowX(0 To 1) As Single, arrowY(0 To 1) As Single
+    Dim route As Shape, midX As Single, railStart As Long, span As Single
+    MapMemoryDataPoints ws, target, writing, xs, ys
+    Set route = UI_ShowArrowAlongPoints(ws, "map_data", xs, ys, CLR_ACTIVE)
+    route.Line.DashStyle = msoLineSolid
+    railStart = IIf(writing, UBound(xs) - 3, 2)
+    midX = (xs(railStart) + xs(railStart + 1)) / 2
+    span = IIf(writing, 13, -13)
+    arrowX(0) = midX - span: arrowX(1) = midX + span
+    arrowY(0) = DATA_RAIL_Y: arrowY(1) = DATA_RAIL_Y
+    Set route = UI_ShowArrowAlongPoints(ws, "map_data_direction", arrowX, arrowY, CLR_ACTIVE)
+    route.Line.DashStyle = msoLineSolid
 End Sub
 
 Private Sub RefreshMemoryNodeColors(ByVal target As String, ByVal pageMoved As Boolean)
@@ -493,36 +576,39 @@ Public Sub AnimateSimulatorMemoryAccess()
     UI_MoveTokenAlongPoints ws, "map_value_data", MapHex(value, 2), CLR_ACTIVE, dataX, dataY
 End Sub
 
-' Keep DATA outside the cache and swap boxes on its way to the data bus.
-Private Sub MapMemoryDataPoints(ByVal ws As Worksheet, ByVal target As String, ByVal writing As Boolean, _
-        ByRef xs() As Single, ByRef ys() As Single)
-    Const RETURN_ROW As Single = 282
-    Const FRAME_GAP As Single = 672
-    Dim node As Shape, mdr As Shape, wire As Shape
-    Dim x As Single, y As Single, port As Single, lane As Single, regX As Single
-    Dim px As Variant, py As Variant, i As Long, stepIndex As Long
-
+' The passive diagram, active arrow and animation all use the same ports.
+Private Sub MemoryDataPort(ByVal ws As Worksheet, ByVal target As String, _
+        ByRef x As Single, ByRef y As Single, ByRef tap As Single)
+    Dim node As Shape
     Set node = ws.Shapes("map_node_" & IIf(target = "I/O", "MappedIO", target))
-    Set mdr = ws.Shapes(PFX_REG & "MDR")
-    Set wire = ws.Shapes(PFX_WIRE & "DATA")
     x = node.Left + node.Width / 2
     y = node.Top + node.Height
-    port = x
+    tap = x
     Select Case target
         Case "RAM"
             x = node.Left + node.Width
             y = node.Top + node.Height / 2
-            port = x + 12
+            tap = x + 12
         Case "L1I"
-            x = node.Left
-            y = node.Top + node.Height / 2
-            port = x - 10
+            x = node.Left + node.Width
+            y = node.Top + 11
+            tap = 990
     End Select
+End Sub
 
-    lane = wire.Top + wire.Height / 2 - 7
-    regX = mdr.Left + mdr.Width / 2
-    px = Array(x, port, port, FRAME_GAP, FRAME_GAP, regX, regX)
-    py = Array(y, y, RETURN_ROW, RETURN_ROW, lane, lane, mdr.Top + mdr.Height)
+Private Sub MapMemoryDataPoints(ByVal ws As Worksheet, ByVal target As String, ByVal writing As Boolean, _
+        ByRef xs() As Single, ByRef ys() As Single)
+    Dim mdr As Shape, wire As Shape
+    Dim x As Single, y As Single, tap As Single, busY As Single, regY As Single
+    Dim px As Variant, py As Variant, i As Long, stepIndex As Long
+
+    MemoryDataPort ws, target, x, y, tap
+    Set mdr = ws.Shapes(PFX_REG & "MDR")
+    Set wire = ws.Shapes(PFX_WIRE & "DATA")
+    busY = wire.Top + wire.Height / 2
+    regY = mdr.Top + mdr.Height - 4
+    px = Array(x, tap, tap, DATA_BRIDGE_X, DATA_BRIDGE_X, MDR_DATA_TAP_X, MDR_DATA_TAP_X, mdr.Left + mdr.Width)
+    py = Array(y, y, DATA_RAIL_Y, DATA_RAIL_Y, busY, busY, regY, regY)
     ReDim xs(0 To UBound(px))
     ReDim ys(0 To UBound(py))
     For i = 0 To UBound(px)
