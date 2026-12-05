@@ -18,6 +18,7 @@ Private Const CACHE_FIRST As Long = 126
 Private Const CACHE_BYTES As Long = 6
 Private Const CACHE_LAST As Long = CACHE_FIRST + 1 + L2_LINES
 Private Const STATS_FIRST As Long = 15
+Private Const CACHE_RESULT_COL As Long = STATS_FIRST + 4
 Public Const SIM_CACHE_L1I As Long = 1
 Public Const SIM_CACHE_L1D As Long = 2
 Public Const SIM_CACHE_L2 As Long = 4
@@ -30,6 +31,7 @@ End Type
 
 Private shownCache(0 To 1 + L2_LINES) As TCacheDisplay
 Private shownCacheStats As String
+Private shownCacheResults As String
 
 Private shownRam(0 To RAM_SIZE - 1) As Integer
 Private shownSwap(0 To VMEM_SIZE - 1) As Integer
@@ -46,9 +48,15 @@ Private shownAccess As String
 Private shownVirtualAccess As String
 Private inspectedRam As Long          ' Address + 1; 0 means no byte inspected.
 Private shownRamInspector As String
+Private byteRadix As Integer
+Private paintedByteRadix As Integer
+Private editNotice As String
+Private editRejected As Boolean
 Private accessPending As Boolean
 Private accessClock As Long
 Private accessCaches As Long
+Private accessHits As Long
+Private accessMisses As Long
 Private accessVirtual As Integer
 Private accessPhysical As Integer
 Private accessValue As Integer
@@ -63,6 +71,8 @@ Private faultFrame As Integer
 Public Sub ResetSimulatorMemoryView()
     selectedPage = 0
     inspectedRam = 0
+    editNotice = vbNullString
+    editRejected = False
     accessPending = False
     faultDescription = vbNullString
 End Sub
@@ -120,16 +130,61 @@ Public Function SimulatorDirtyPageVictim() As Integer
 End Function
 
 Public Sub RecordSimulatorMemoryAccess(ByVal vaddr As Integer, ByVal paddr As Integer, _
-        ByVal value As Integer, ByVal operation As String, ByVal target As String, Optional ByVal caches As Long = 0)
+        ByVal value As Integer, ByVal operation As String, ByVal target As String, _
+        Optional ByVal caches As Long = 0, Optional ByVal hits As Long = 0, Optional ByVal misses As Long = 0)
     accessPending = True
     accessClock = Clock
     accessCaches = caches
+    accessHits = hits
+    accessMisses = misses
     accessVirtual = vaddr
     accessPhysical = paddr
     accessValue = value
     accessKind = operation
     accessTarget = target
 End Sub
+
+Public Function SimulatorCacheResult(ByVal level As Long) As String
+    If Not SimulatorMemoryAccessIsCurrent() Then Exit Function
+    If (accessHits And level) <> 0 Then SimulatorCacheResult = "HIT"
+    If (accessMisses And level) <> 0 Then SimulatorCacheResult = "MISS"
+End Function
+
+Public Function SimulatorCacheResultColor(ByVal result As String) As Long
+    Select Case result
+        Case "HIT": SimulatorCacheResultColor = CLR_HIT
+        Case "MISS": SimulatorCacheResultColor = CLR_MISS
+        Case Else: SimulatorCacheResultColor = CLR_SURFACE
+    End Select
+End Function
+
+Public Sub SetSimulatorByteFormat(Optional ByVal formatName As String = "")
+    Dim radix As Integer
+    If Len(formatName) = 0 Then
+        If TypeName(Application.Caller) <> "String" Then Exit Sub
+        formatName = Replace(CStr(Application.Caller), "map_format_", "")
+    End If
+    Select Case UCase$(formatName)
+        Case "HEX": radix = 16
+        Case "DEC": radix = 10
+        Case "BIN": radix = 2
+        Case Else: Exit Sub
+    End Select
+    If byteRadix = radix Then Exit Sub
+    byteRadix = radix
+    editNotice = vbNullString
+    editRejected = False
+    RefreshSimulatorMemory
+    PaintSimulatorFormatButtons
+End Sub
+
+Public Function SimulatorByteFormat() As String
+    Select Case byteRadix
+        Case 10: SimulatorByteFormat = "DEC"
+        Case 2: SimulatorByteFormat = "BIN"
+        Case Else: SimulatorByteFormat = "HEX"
+    End Select
+End Function
 
 Public Function SimulatorRamByteAddress() As Integer
     SimulatorRamByteAddress = -1
@@ -185,6 +240,7 @@ Public Sub RefreshSimulatorMemory()
     eventsWereEnabled = Application.EnableEvents
     On Error GoTo failed
     Application.EnableEvents = False
+    If byteRadix = 0 Then byteRadix = 16
 
     If Not rendered Or ws.Cells(RAM_TITLE, 1).Interior.Color <> CLR_SURFACE Then
         BuildMemoryGrids ws
@@ -205,7 +261,7 @@ Public Sub RefreshSimulatorMemory()
     If accessPending Then
         caption = IIf(SimulatorMemoryAccessIsCurrent(), "Current access: ", "Last access: ") & _
             accessKind & "  " & HexLabel(accessVirtual, 3) & " -> " & HexLabel(accessPhysical, 2) & _
-            "  |  " & HexLabel(accessValue, 2) & "  |  " & accessTarget
+            "  |  " & SimulatorByteFormat() & " " & ByteText(accessValue) & "  |  " & accessTarget
         If SimulatorMemoryAccessIsCurrent() Then
             virtualCaption = "Translation: " & HexLabel(accessVirtual, 3) & " -> " & HexLabel(accessPhysical, 2) & _
                 "  |  Swap bytes light only when a page moves."
@@ -233,6 +289,7 @@ Public Sub RefreshSimulatorMemory()
     PaintRamInspector ws
     PaintCacheDetails ws
     RefreshMiniMemory
+    paintedByteRadix = byteRadix
     rendered = True
     Application.EnableEvents = eventsWereEnabled
     Exit Sub
@@ -253,6 +310,8 @@ Public Sub OnSimulatorMemorySelection(ByVal Target As Range)
     Set ws = Target.Worksheet
     Set pageLabelsArea = ws.Cells(SWAP_FIRST, 1).Resize(NUM_VPAGES * 2, SWAP_COL - 1)
     If Not Intersect(Target, pageLabelsArea) Is Nothing Then
+        editNotice = vbNullString
+        editRejected = False
         vpn = (Target.Row - SWAP_FIRST) \ 2
         selectedPage = vpn + 1
         pfn = SelectedFrameNumber()
@@ -270,6 +329,8 @@ Public Sub OnSimulatorMemorySelection(ByVal Target As Range)
     For pfn = 0 To NUM_FRAMES - 1
         Set grid = RamGrid(ws, pfn)
         If Not Intersect(Target, grid) Is Nothing Then
+            editNotice = vbNullString
+            editRejected = False
             inspectedRam = 1 + pfn * PAGE_SIZE + (Target.Row - grid.Row) * FRAME_COLS + Target.Column - grid.Column
             RefreshSimulatorMemory
             Exit Sub
@@ -280,7 +341,7 @@ End Sub
 Public Sub OnSimulatorMemoryEdit(ByVal Target As Range)
     Dim ws As Worksheet, pfn As Integer, selectedFrame As Integer
     Dim addr As Integer, edits As Range, cell As Range, grid As Range
-    Dim changed As Boolean, dataCells As Double
+    Dim changed As Boolean, dataCells As Double, reason As String
     Dim eventsWereEnabled As Boolean
     If Not rendered Then Exit Sub
     Set ws = Target.Worksheet
@@ -291,6 +352,8 @@ Public Sub OnSimulatorMemoryEdit(ByVal Target As Range)
     On Error GoTo failed
     Application.EnableEvents = False
     selectedFrame = SelectedFrameNumber()
+    editNotice = vbNullString
+    editRejected = False
     For pfn = 0 To NUM_FRAMES - 1
         Set grid = RamGrid(ws, pfn)
         Set edits = Intersect(Target, grid)
@@ -298,19 +361,28 @@ Public Sub OnSimulatorMemoryEdit(ByVal Target As Range)
             dataCells = dataCells + edits.CountLarge
             For Each cell In edits.Cells
                 addr = pfn * PAGE_SIZE + (cell.Row - grid.Row) * FRAME_COLS + cell.Column - grid.Column
-                If pfn = selectedFrame And pfn <> IO_FRAME And Not RunFlag Then
-                    If Not cell.HasFormula Then
-                        If TryEditRamByte(addr, cell.Value2) Then changed = True
-                    End If
+                inspectedRam = CLng(addr) + 1
+                reason = EditRamCell(cell, addr, pfn, selectedFrame)
+                If Len(reason) = 0 Then
+                    changed = True
+                    If Not editRejected Then editNotice = "RAM byte updated."
+                Else
+                    editNotice = reason
+                    editRejected = True
                 End If
-                cell.Value2 = HexDigits(RAM(addr), 2)
+                cell.NumberFormat = "@"
+                cell.Value2 = ByteText(RAM(addr))
                 shownRam(addr) = RAM(addr)
             Next cell
         End If
     Next pfn
 
     ' Restore edits to virtual data, headers and page-table cells from model state.
-    If dataCells <> Target.CountLarge Then rendered = False
+    If dataCells <> Target.CountLarge Then
+        rendered = False
+        editNotice = "Swap, cache and memory labels are read-only."
+        editRejected = True
+    End If
 
     RefreshSimulatorMemory
     If changed Then
@@ -326,6 +398,21 @@ failed:
     Application.EnableEvents = eventsWereEnabled
     Debug.Print "OnSimulatorMemoryEdit: " & Err.Description
 End Sub
+
+Private Function EditRamCell(ByVal cell As Range, ByVal addr As Integer, _
+        ByVal pfn As Integer, ByVal selectedFrame As Integer) As String
+    If RunFlag Then
+        EditRamCell = "Pause execution before editing RAM."
+    ElseIf pfn = IO_FRAME Then
+        EditRamCell = "The I/O frame is reserved."
+    ElseIf pfn <> selectedFrame Then
+        EditRamCell = "Select a present page to edit its RAM frame."
+    ElseIf cell.HasFormula Then
+        EditRamCell = "Formulas are not allowed in RAM."
+    ElseIf Not TryEditRamByte(addr, cell.Value2, byteRadix) Then
+        EditRamCell = "Enter a byte in " & SimulatorByteFormat() & " (0 to 255 decimal)."
+    End If
+End Function
 
 Public Function SelectedFrameNumber() As Integer
     Dim vpn As Integer, pfn As Integer
@@ -361,7 +448,7 @@ Private Sub BuildMemoryGrids(ByVal ws As Worksheet)
     shownRamInspector = vbNullString
     MemoryBand ws.Range(ws.Cells(SWAP_TITLE, 1), ws.Cells(SWAP_TITLE, LAST_COL)), "VIRTUAL MEMORY  |  512 bytes of backing store"
     MemoryBand ws.Range(ws.Cells(SWAP_TITLE + 1, 1), ws.Cells(SWAP_TITLE + 1, LAST_COL)), _
-        "Select a page below to mark its frame. Edit hex in the selected data frame while paused."
+        "Select a present page to edit its RAM frame while paused."
 
     For pfn = 0 To NUM_FRAMES - 1
         Set area = FrameHeader(ws, pfn)
@@ -378,6 +465,7 @@ Private Sub BuildMemoryGrids(ByVal ws As Worksheet)
             .LineStyle = xlContinuous
             .Color = CLR_SURFACE
         End With
+        RamGrid(ws, pfn).ShrinkToFit = True
     Next pfn
 
     headers = Array("VPN/base", "Present", "PFN", "Dirty", "Ref")
@@ -395,6 +483,7 @@ Private Sub BuildMemoryGrids(ByVal ws As Worksheet)
             .LineStyle = xlContinuous
             .Color = CLR_SURFACE
         End With
+        SwapGrid(ws, vpn).ShrinkToFit = True
     Next vpn
     BuildCacheDetails ws
     Erase frameHeaderColors
@@ -403,6 +492,7 @@ Private Sub BuildMemoryGrids(ByVal ws As Worksheet)
     Erase swapPageColors
     Erase shownCache
     shownCacheStats = vbNullString
+    shownCacheResults = vbNullString
     paintedRam = 0
     shownAccess = ""
     shownVirtualAccess = ""
@@ -410,16 +500,21 @@ Private Sub BuildMemoryGrids(ByVal ws As Worksheet)
 End Sub
 
 Private Sub PaintRamInspector(ByVal ws As Worksheet)
-    Dim caption As String, addr As Long, value As Integer
-    caption = "Select a byte to see its hex, binary and decimal values."
+    Dim caption As String, addr As Long, value As Integer, color As Long
+    caption = "Select a RAM byte to inspect it. Select its virtual page before editing in " & SimulatorByteFormat() & "."
     If inspectedRam > 0 Then
         addr = inspectedRam - 1
         value = RAM(addr)
-        caption = "PA " & HexLabel(addr, 2) & "  |  HEX " & HexLabel(value, 2) & _
-            "  BIN " & Application.WorksheetFunction.Dec2Bin(value, DATA_BITS) & "  DEC " & value
+        caption = "PA " & HexLabel(addr, 2) & "  |  " & SimulatorByteFormat() & " " & ByteText(value)
+        If byteRadix <> 16 Then caption = caption & "  |  HEX " & HexLabel(value, 2)
+        If byteRadix <> 2 Then caption = caption & "  |  BIN " & ToBin(value, DATA_BITS)
+        If byteRadix <> 10 Then caption = caption & "  |  DEC " & value
     End If
+    If Len(editNotice) > 0 Then caption = caption & "  |  " & editNotice
     If caption <> shownRamInspector Then
         ws.Cells(RAM_INSPECT, 1).Value2 = caption
+        color = IIf(editRejected, CLR_MISS, CLR_SURFACE)
+        SetRangeColor ws.Cells(RAM_INSPECT, 1).Resize(1, LAST_COL), color
         shownRamInspector = caption
     End If
 End Sub
@@ -428,14 +523,15 @@ Private Sub BuildCacheDetails(ByVal ws As Worksheet)
     Dim offset As Long
     MemoryBand ws.Cells(CACHE_TITLE, 1).Resize(1, LAST_COL), "CACHE LINES  |  L1I instruction fetch  /  L1D data  /  L2 shared"
     MemoryBand ws.Cells(CACHE_TITLE + 1, 1).Resize(1, LAST_COL), _
-        "Green: cache served the byte. Amber: cache filled a line or updated a byte. Hex physical byte offsets."
+        "Green: HIT. Red: MISS. Amber: a cache line was filled or a byte was updated. Addresses and offsets are hex."
     ws.Cells(CACHE_HEADER, 1).Resize(1, 5).Value2 = Array("Line", "Valid", "Tag", "Base PA", "Last CLK")
     For offset = 0 To LINE_SIZE - 1
         ws.Cells(CACHE_HEADER, CACHE_BYTES + offset).Value2 = "+" & HexDigits(offset, 2)
     Next offset
     ws.Cells(CACHE_HEADER, 1).Resize(1, CACHE_BYTES + LINE_SIZE - 1).Interior.Color = CLR_SURFACE
-    ws.Cells(CACHE_HEADER, STATS_FIRST).Resize(1, 4).Value2 = Array("Cache", "Hits", "Misses", "Hit rate")
-    ws.Cells(CACHE_HEADER, STATS_FIRST).Resize(1, 4).Interior.Color = CLR_SURFACE
+    ws.Cells(CACHE_HEADER, STATS_FIRST).Resize(1, 5).Value2 = Array("Cache", "Hits", "Misses", "Hit rate", "Lookup")
+    ws.Cells(CACHE_HEADER, STATS_FIRST).Resize(1, 5).Interior.Color = CLR_SURFACE
+    ws.Cells(CACHE_FIRST, CACHE_BYTES).Resize(CACHE_LAST - CACHE_FIRST + 1, LINE_SIZE).ShrinkToFit = True
     With ws.Cells(CACHE_FIRST, 1).Resize(CACHE_LAST - CACHE_FIRST + 1, CACHE_BYTES + LINE_SIZE - 1).Borders
         .LineStyle = xlContinuous
         .Color = CLR_BORDER
@@ -449,6 +545,7 @@ Private Sub PaintCacheDetails(ByVal ws As Worksheet)
     For i = 0 To L2_LINES - 1
         PaintCacheLine ws, CACHE_FIRST + 2 + i, "L2-" & i, "L2", L2(i)
     Next i
+    PaintCacheLookupResults ws
     counters = Stats.L1IHit & ":" & Stats.L1IMiss & ":" & Stats.L1DHit & ":" & Stats.L1DMiss & _
         ":" & Stats.L2Hit & ":" & Stats.L2Miss & ":" & Stats.PageFaults
     If shownCacheStats = counters Then Exit Sub
@@ -458,6 +555,20 @@ Private Sub PaintCacheDetails(ByVal ws As Worksheet)
     PaintCacheStats ws, CACHE_FIRST + 2, "L2", Stats.L2Hit, Stats.L2Miss
     ws.Cells(CACHE_FIRST + 3, STATS_FIRST + 1).Value2 = Stats.PageFaults
     ws.Cells(CACHE_FIRST + 3, STATS_FIRST).Value2 = "Faults"
+End Sub
+
+Private Sub PaintCacheLookupResults(ByVal ws As Worksheet)
+    Dim outcomes As Variant, i As Long, key As String, cell As Range
+    outcomes = Array(SimulatorCacheResult(SIM_CACHE_L1I), SimulatorCacheResult(SIM_CACHE_L1D), _
+        SimulatorCacheResult(SIM_CACHE_L2))
+    key = Join(outcomes, "|")
+    If key = shownCacheResults Then Exit Sub
+    shownCacheResults = key
+    For i = 0 To UBound(outcomes)
+        Set cell = ws.Cells(CACHE_FIRST + i, CACHE_RESULT_COL)
+        cell.Value2 = IIf(Len(outcomes(i)) = 0, "--", outcomes(i))
+        SetRangeColor cell, SimulatorCacheResultColor(CStr(outcomes(i)))
+    Next i
 End Sub
 
 Private Sub PaintCacheLine(ByVal ws As Worksheet, ByVal row As Long, ByVal label As String, _
@@ -475,7 +586,7 @@ Private Sub PaintCacheLine(ByVal ws As Worksheet, ByVal row As Long, ByVal label
         values(1, 5) = CStr(line.LastUse)
     End If
     For offset = 0 To LINE_SIZE - 1
-        values(1, CACHE_BYTES + offset) = IIf(line.Valid, HexDigits(line.Data(offset), 2), "--")
+        values(1, CACHE_BYTES + offset) = IIf(line.Valid, ByteText(line.Data(offset)), "--")
     Next offset
     For column = 1 To UBound(values, 2)
         contents = contents & values(1, column) & "|"
@@ -580,7 +691,7 @@ Private Sub PaintFrame(ByVal ws As Worksheet, ByVal pfn As Integer)
         shownFrame(pfn) = caption
     End If
 
-    dirty = Not rendered
+    dirty = Not rendered Or paintedByteRadix <> byteRadix
     For offset = 0 To PAGE_SIZE - 1
         addr = base + offset
         If shownRam(addr) <> RAM(addr) Then dirty = True
@@ -588,7 +699,7 @@ Private Sub PaintFrame(ByVal ws As Worksheet, ByVal pfn As Integer)
     If Not dirty Then Exit Sub
     For offset = 0 To PAGE_SIZE - 1
         addr = base + offset
-        data(1 + offset \ FRAME_COLS, 1 + offset Mod FRAME_COLS) = HexDigits(RAM(addr), 2)
+        data(1 + offset \ FRAME_COLS, 1 + offset Mod FRAME_COLS) = ByteText(RAM(addr))
         shownRam(addr) = RAM(addr)
     Next offset
     RamGrid(ws, pfn).Value2 = data
@@ -624,7 +735,7 @@ Private Sub PaintVirtualPage(ByVal ws As Worksheet, ByVal vpn As Integer)
         shownPage(vpn) = caption
     End If
 
-    dirty = Not rendered
+    dirty = Not rendered Or paintedByteRadix <> byteRadix
     For offset = 0 To PAGE_SIZE - 1
         addr = base + offset
         If shownSwap(addr) <> VMem(addr) Then dirty = True
@@ -632,7 +743,7 @@ Private Sub PaintVirtualPage(ByVal ws As Worksheet, ByVal vpn As Integer)
     If Not dirty Then Exit Sub
     For offset = 0 To PAGE_SIZE - 1
         addr = base + offset
-        data(1 + offset \ SWAP_COLS, 1 + offset Mod SWAP_COLS) = HexDigits(VMem(addr), 2)
+        data(1 + offset \ SWAP_COLS, 1 + offset Mod SWAP_COLS) = ByteText(VMem(addr))
         shownSwap(addr) = VMem(addr)
     Next offset
     SwapGrid(ws, vpn).Value2 = data
@@ -670,4 +781,12 @@ End Function
 
 Private Function HexLabel(ByVal value As Long, ByVal digits As Integer) As String
     HexLabel = HexDigits(value, digits) & "h"
+End Function
+
+Private Function ByteText(ByVal value As Integer) As String
+    Select Case byteRadix
+        Case 10: ByteText = CStr(value)
+        Case 2: ByteText = ToBin(value, DATA_BITS)
+        Case Else: ByteText = HexLabel(value, 2)
+    End Select
 End Function
