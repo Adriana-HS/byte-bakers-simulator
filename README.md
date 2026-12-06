@@ -50,9 +50,9 @@ Tablero Kanban: [GitHub Projects](https://github.com/users/Adriana-HS/projects/4
 
 ## 1. Descarga y ejecución
 
-**Versión publicada.** [Descarga directa de ByteBakers.xlsm v1.0.0](https://github.com/Adriana-HS/byte-bakers-simulator/releases/download/v1.0.0/ByteBakers.xlsm). Es la entrega del Parcial 2 y conserva su interfaz de cinco hojas. Abre el archivo en **Microsoft Excel de escritorio para Windows** y permite ejecutar las macros del libro. Las capturas y los recorridos de abajo corresponden al código integrado de `develop`, posterior a esa release.
+**Descarga directa.** [Descargar ByteBakers.xlsm desde main](https://github.com/Adriana-HS/byte-bakers-simulator/raw/refs/heads/main/excel/ByteBakers.xlsm). Abre el archivo en **Microsoft Excel de escritorio para Windows** y habilita las macros del libro. Esta descarga sigue el archivo de la rama `main`. La [release v1.0.0](https://github.com/Adriana-HS/byte-bakers-simulator/releases/tag/v1.0.0) conserva la entrega del Parcial 2.
 
-**Simulador integrado.** Descarga el [proyecto desde develop](https://github.com/Adriana-HS/byte-bakers-simulator/archive/refs/heads/develop.zip) y extrae la carpeta completa, o clona la rama. Conserva `excel/` junto a `src/` y `programs/` para que las herramientas encuentren los módulos y los ejemplos.
+**Simulador integrado y código fuente.** Las capturas y los recorridos de esta guía muestran la interfaz del final. Para trabajar con los módulos en desarrollo, descarga el [proyecto desde develop](https://github.com/Adriana-HS/byte-bakers-simulator/archive/refs/heads/develop.zip) y extrae la carpeta completa, o clona la rama. Conserva `excel/` junto a `src/` y `programs/` para que las herramientas encuentren los módulos y los ejemplos.
 
 ![Captura directa de Simulator con el ciclo, los buses y un LOAD en E2](docs/img/manual-simulator.png)
 
@@ -61,7 +61,7 @@ Tablero Kanban: [GitHub Projects](https://github.com/users/Adriana-HS/projects/4
 3. Ejecuta `InstallCppEditor` si el libro todavía muestra los botones antiguos de Programs o quieres instalar el editor C++. Esta macro también reconstruye el catálogo actual. `BuildISASheet` actualiza la tabla de consulta de ISA y señales.
 4. En **Programs**, elige **Example - Multiply**, pulsa **Open** y después **Compile & Load**. Ve a **Simulator** y pulsa **Run** o **Step**. Al llegar a `HLT`, `DX` y `M[080h]` contienen `23h`, es decir, 35.
 
-La release de entrega integrada se publicará en [Releases](https://github.com/Adriana-HS/byte-bakers-simulator/releases). El [portal de la entrega](https://github.com/Adriana-HS/byte-bakers-simulator/issues/137) tiene su propio seguimiento.
+Consulta [Releases](https://github.com/Adriana-HS/byte-bakers-simulator/releases) para descargar una versión etiquetada. El [portal de la entrega](https://github.com/Adriana-HS/byte-bakers-simulator/issues/137) tiene su propio seguimiento.
 
 ## 2. Arquitectura del CPU
 
@@ -339,11 +339,11 @@ HLT
 ![Captura de Excel de los ocho marcos y el byte 2B en F2, desplazamiento 05h](docs/img/manual-memory.png)
 
 <details>
-<summary>Vista previa del selector HEX / DEC / BIN y el MISS rojo</summary>
+<summary>Selector HEX / DEC / BIN y MISS rojo</summary>
 
-[A-08, PR #149](https://github.com/Adriana-HS/byte-bakers-simulator/pull/149) está pendiente de integración en `develop`. Introduce el selector común **Bytes**, en la cabecera, y los resultados explícitos `HIT` verde y `MISS` rojo por nivel. Al cambiar de base, RAM, swap y caché muestran `2Bh`, `43` o `00101011` para el mismo byte. Las direcciones y los offsets permanecen hexadecimales. Durante la edición de RAM, introduce `2B`, `43` o `00101011` según la base activa. Un valor inválido conserva el byte anterior y muestra el motivo.
+Los libros que incluyen [A-08, PR #149](https://github.com/Adriana-HS/byte-bakers-simulator/pull/149) muestran el selector común **Bytes** en la cabecera y los resultados explícitos `HIT` verde y `MISS` rojo por nivel. Al cambiar de base, RAM, swap y caché muestran `2Bh`, `43` o `00101011` para el mismo byte. Las direcciones y los offsets permanecen hexadecimales. Durante la edición de RAM, introduce `2B`, `43` o `00101011` según la base activa. Un valor inválido conserva el byte anterior y muestra el motivo.
 
-![Captura de la vista previa de A-08 con BIN seleccionado y la edición de 00101011 en RAM](docs/img/manual-memory-formats.jpg)
+![Captura de A-08 con BIN seleccionado y la edición de 00101011 en RAM](docs/img/manual-memory-formats.jpg)
 
 </details>
 

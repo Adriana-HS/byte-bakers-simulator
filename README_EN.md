@@ -50,9 +50,9 @@ Kanban board: [GitHub Projects](https://github.com/users/Adriana-HS/projects/4)
 
 ## 1. Download and run
 
-**Published download.** [Download ByteBakers.xlsm v1.0.0](https://github.com/Adriana-HS/byte-bakers-simulator/releases/download/v1.0.0/ByteBakers.xlsm). This is the second midterm release, with its five-sheet interface. Open it in **Microsoft Excel desktop for Windows** and allow the workbook macros to run. The screenshots and walkthroughs below cover the newer integrated build on `develop`.
+**Direct download.** [Download ByteBakers.xlsm from main](https://github.com/Adriana-HS/byte-bakers-simulator/raw/refs/heads/main/excel/ByteBakers.xlsm). Open it in **Microsoft Excel desktop for Windows** and enable the workbook macros. This link downloads the file on the `main` branch. [Release v1.0.0](https://github.com/Adriana-HS/byte-bakers-simulator/releases/tag/v1.0.0) preserves the second midterm workbook.
 
-**Integrated Simulator.** [Download the develop source archive](https://github.com/Adriana-HS/byte-bakers-simulator/archive/refs/heads/develop.zip) and extract the whole folder, or clone the branch. Keep `excel/` alongside `src/` and `programs/` so the workbook tools can find the modules and sample programs.
+**Integrated Simulator and source code.** This guide's screenshots and walkthroughs show the final project interface. To work with modules in development, [download the develop source archive](https://github.com/Adriana-HS/byte-bakers-simulator/archive/refs/heads/develop.zip) and extract the whole folder, or clone the branch. Keep `excel/` alongside `src/` and `programs/` so the workbook tools can find the modules and sample programs.
 
 ![Direct Excel capture of the integrated Simulator with the instruction cycle, buses, and LOAD at E2](docs/img/manual-simulator.png)
 
@@ -61,7 +61,7 @@ Kanban board: [GitHub Projects](https://github.com/users/Adriana-HS/projects/4)
 3. Run `InstallCppEditor` if Programs still has the old buttons or you need to install the C++ editor. It also rebuilds the current catalog. Run `BuildISASheet` to update the ISA and signal reference.
 4. In **Programs**, select **Example - Multiply**, click **Open**, and then click **Compile & Load**. Go to **Simulator** and click **Run** or **Step**. When it reaches `HLT`, `DX` and `M[080h]` contain `23h`, or 35.
 
-The integrated delivery will be published on the [Releases page](https://github.com/Adriana-HS/byte-bakers-simulator/releases). Follow the [delivery portal issue](https://github.com/Adriana-HS/byte-bakers-simulator/issues/137) for portal progress.
+Use the [Releases page](https://github.com/Adriana-HS/byte-bakers-simulator/releases) to download a tagged version. Follow the [delivery portal issue](https://github.com/Adriana-HS/byte-bakers-simulator/issues/137) for portal progress.
 
 ## 2. CPU architecture
 
@@ -331,16 +331,16 @@ HLT
 
 1. Pause execution. In **Virtual memory**, select a present page in the page table and read its frame number.
 2. Open **Physical RAM**, choose that frame, and locate the byte by offset. The inspector shows its physical and mapped virtual address and the equivalents in hexadecimal, decimal, and binary.
-3. In the integrated `develop` version, type a hexadecimal byte such as `2B` in the selected frame's byte grid. The editor accepts one or two hexadecimal digits. Formulas and invalid entries are reverted. Check the byte in RAM and the page's **Dirty** flag. Select a present ordinary frame for editing. F7 is reserved for I/O.
+3. For hexadecimal editing, type a byte such as `2B` in the selected frame's byte grid. The editor accepts one or two hexadecimal digits. Formulas and invalid entries are reverted. Check the byte in RAM and the page's **Dirty** flag. Select a present ordinary frame for editing. F7 is reserved for I/O.
 
 ![Direct Excel capture of Physical RAM, the byte editor and edit validation](docs/img/manual-memory.png)
 
 <details>
-<summary>A-08 preview · HEX / DEC / BIN and red MISS</summary>
+<summary>HEX / DEC / BIN selector and red MISS</summary>
 
-[A-08 (PR #149)](https://github.com/Adriana-HS/byte-bakers-simulator/pull/149) is awaiting integration into `develop`. On that branch, the **Bytes** selector changes the representation in RAM, swap, and cache and the accepted format in the RAM editor. The same byte is displayed as `2Bh`, `43`, or `00101011`. Enter `2B`, `43`, or `00101011` in the corresponding mode. Addresses and offsets remain in hexadecimal. A rejected edit keeps the stored byte and displays a message. A cache **MISS** is labeled in red.
+Workbooks that include [A-08 (PR #149)](https://github.com/Adriana-HS/byte-bakers-simulator/pull/149) have a **Bytes** selector that changes the representation in RAM, swap, and cache and the accepted format in the RAM editor. The same byte is displayed as `2Bh`, `43`, or `00101011`. Enter `2B`, `43`, or `00101011` in the corresponding mode. Addresses and offsets remain in hexadecimal. A rejected edit keeps the stored byte and displays a message. A cache **MISS** is labeled in red.
 
-![Direct capture of the RAM editor and the HEX, DEC, and BIN selectors from the A-08 preview](docs/img/manual-memory-formats.jpg)
+![Direct capture of the RAM editor and the HEX, DEC, and BIN selectors in A-08](docs/img/manual-memory-formats.jpg)
 
 </details>
 
