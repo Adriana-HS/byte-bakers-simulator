@@ -9,6 +9,7 @@ Option Explicit
 
 Public Function MemRead(ByVal vaddr As Integer, ByVal isInstr As Boolean) As Integer
     Dim paddr As Integer, l1Hits As Long, l2Hits As Long, caches As Long
+    Dim hits As Long, misses As Long
     Dim source As String, operation As String
 
     paddr = Translate(vaddr, False)
@@ -29,12 +30,20 @@ Public Function MemRead(ByVal vaddr As Integer, ByVal isInstr As Boolean) As Int
 
         If Stats.L1IHit + Stats.L1DHit > l1Hits Then
             source = IIf(isInstr, "L1I", "L1D")
+            hits = caches
         Else
+            misses = caches
             caches = caches Or SIM_CACHE_L2
-            source = IIf(Stats.L2Hit > l2Hits, "L2", "RAM")
+            If Stats.L2Hit > l2Hits Then
+                source = "L2"
+                hits = SIM_CACHE_L2
+            Else
+                source = "RAM"
+                misses = misses Or SIM_CACHE_L2
+            End If
         End If
     End If
-    RecordSimulatorMemoryAccess vaddr, paddr, MemRead, operation, source, caches
+    RecordSimulatorMemoryAccess vaddr, paddr, MemRead, operation, source, caches, hits, misses
 End Function
 
 Public Sub MemWrite(ByVal vaddr As Integer, ByVal value As Integer)
@@ -50,7 +59,8 @@ Public Sub MemWrite(ByVal vaddr As Integer, ByVal value As Integer)
         CacheWriteL1D paddr, b               ' write-through
         If Stats.L1DHit > l1Hits Then caches = caches Or SIM_CACHE_L1D
         If Stats.L2Hit > l2Hits Then caches = caches Or SIM_CACHE_L2
-        RecordSimulatorMemoryAccess vaddr, paddr, b, "WRITE", "RAM", caches
+        RecordSimulatorMemoryAccess vaddr, paddr, b, "WRITE", "RAM", caches, caches, _
+            (SIM_CACHE_L1D Or SIM_CACHE_L2) And Not caches
     End If
 End Sub
 

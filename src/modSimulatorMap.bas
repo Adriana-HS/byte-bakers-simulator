@@ -10,6 +10,7 @@ Private Const DATA_BRIDGE_X As Single = 672
 Private Const MDR_DATA_TAP_X As Single = 321
 
 Private lastRoute As String
+Private lastCacheResults As String
 
 Public Sub BuildSimulatorMap(ByVal ws As Worksheet)
     Dim item As Shape, names As Variant, captions As Variant, i As Long
@@ -50,7 +51,14 @@ Public Sub BuildSimulatorMap(ByVal ws As Worksheet)
     For i = 0 To UBound(names)
         LinkCard ws, "map_nav_" & names(i), 21 + 106 * i, 91, 98, 19, CStr(captions(i)), "NavigateSimulatorMap"
     Next i
-    Card ws, "map_focus", 878, 91, 439, 19, "Select a component to inspect it.", CLR_SURFACE
+    Card ws, "map_focus", 878, 91, 258, 19, "Select a component to inspect it.", CLR_SURFACE
+    Card ws, "map_format_label", 1142, 91, 41, 19, "Bytes", CLR_BG
+    names = Array("HEX", "DEC", "BIN")
+    For i = 0 To UBound(names)
+        LinkCard ws, "map_format_" & names(i), 1187 + 44 * i, 91, 42, 19, _
+            CStr(names(i)), "SetSimulatorByteFormat"
+    Next i
+    PaintSimulatorFormatButtons
 
     UI_SetText "hdr_MEM", "MMU / MEMORY"
     ws.Shapes("hdr_MEM").Width = 132
@@ -63,7 +71,18 @@ Public Sub BuildSimulatorMap(ByVal ws As Worksheet)
         ws.Shapes("mini_" & i).Top = 327 + (i \ 4) * 46
         ws.Shapes("mini_" & i).Height = 38
     Next i
-    Place ws.Shapes("mini_info"), 698, 421, 390, 26
+    Place ws.Shapes("mini_info"), 698, 421, 221, 26
+    names = Array("L1I", "L1D", "L2")
+    For i = 0 To UBound(names)
+        Set item = Card(ws, "map_cache_result_" & names(i), 925 + 55 * i, 421, 52, 26, _
+            CStr(names(i)) & " --", CLR_SURFACE)
+        With item.TextFrame2
+            .MarginLeft = 2
+            .MarginRight = 2
+            .TextRange.Font.Size = 9
+            .TextRange.ParagraphFormat.Alignment = msoAlignCenter
+        End With
+    Next i
     LinkCard ws, "map_policy_FIFO", 1095, 421, 94, 26, "FIFO", "SetSimulatorReplacementPolicy"
     LinkCard ws, "map_policy_LRU", 1199, 421, 94, 26, "LRU", "SetSimulatorReplacementPolicy"
     MapNode ws, "MMU", 698, 180, 130, "MMU", "9-bit VA to 8-bit PA"
@@ -119,6 +138,15 @@ Public Sub BuildSimulatorMap(ByVal ws As Worksheet)
     BuildRegisterConnections ws
     GroupControlSignals ws
     lastRoute = vbNullString
+    lastCacheResults = vbNullString
+End Sub
+
+Public Sub PaintSimulatorFormatButtons()
+    Dim formatName As Variant, selectedFormat As String
+    selectedFormat = SimulatorByteFormat()
+    For Each formatName In Array("HEX", "DEC", "BIN")
+        UI_SetFill "map_format_" & formatName, IIf(formatName = selectedFormat, CLR_LOAD, CLR_SURFACE)
+    Next formatName
 End Sub
 
 Private Sub BuildVirtualAddressPath(ByVal ws As Worksheet)
@@ -423,6 +451,7 @@ Public Sub RefreshSimulatorMap()
     If Len(fault) > 0 Then memoryText = memoryText & vbLf & fault
     UI_SetText "map_memory", memoryText
     RefreshMemoryNodeColors target, Len(fault) > 0
+    PaintMapCacheResults
     writing = (Bus.Ctrl And SIG_MEM_W) <> 0
     memoryAddressActive = SimulatorMemoryAccessIsCurrent() And Bus.ExtAddr <> HIGH_Z And Len(target) > 0
     RefreshExternalMemoryBuses target, memoryAddressActive, writing
@@ -466,6 +495,21 @@ Public Sub RefreshSimulatorMap()
         DrawMapRoute "page_reload", "map_node_Swap", "map_node_RAM", vbNullString, CLR_LOAD
         If SimulatorDirtyPageVictim() >= 0 Then LightMapWires ws, Array("swap_write")
     End If
+End Sub
+
+Private Sub PaintMapCacheResults()
+    Dim outcomes As Variant, levels As Variant, i As Long, key As String, name As String
+    outcomes = Array(SimulatorCacheResult(SIM_CACHE_L1I), SimulatorCacheResult(SIM_CACHE_L1D), _
+        SimulatorCacheResult(SIM_CACHE_L2))
+    key = Join(outcomes, "|")
+    If key = lastCacheResults Then Exit Sub
+    lastCacheResults = key
+    levels = Array("L1I", "L1D", "L2")
+    For i = 0 To UBound(levels)
+        name = "map_cache_result_" & levels(i)
+        UI_SetText name, levels(i) & " " & IIf(Len(outcomes(i)) = 0, "--", outcomes(i))
+        UI_SetFill name, SimulatorCacheResultColor(CStr(outcomes(i)))
+    Next i
 End Sub
 
 Private Sub RefreshExternalMemoryBuses(ByVal target As String, ByVal addressActive As Boolean, ByVal writing As Boolean, _
