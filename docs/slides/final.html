@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Byte Bakers | Defensa final SIS-131</title>
+  <link rel="icon" href="../logo/logo-32.png">
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #080e1a;
+      --slide: #0f172a;
+      --panel: #18243a;
+      --line: #34445c;
+      --text: #f8fafc;
+      --muted: #b7c4d8;
+      --coral: #fb9254;
+      --amber: #fbbf24;
+      --green: #46d7a1;
+      --red: #ff8e8b;
+      font-family: "Segoe UI", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--page); color: var(--text); }
+    p, h1, h2, figure { margin: 0; }
+
+    .presentation {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.7rem;
+      padding: 0.7rem;
+    }
+
+    .stage {
+      width: min(100%, calc((100dvh - 5rem) * 16 / 9));
+      aspect-ratio: 16 / 9;
+      container-type: inline-size;
+    }
+
+    .slide {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 4.55cqw 5.4cqw;
+      border: 1px solid var(--line);
+      background: radial-gradient(ellipse at 100% 0%, #212c43 0%, var(--slide) 58%);
+      position: relative;
+    }
+
+    .slide[hidden] { display: none; }
+    .slide-header { padding-right: 5cqw; }
+    .slide-header h2 {
+      font-size: 4.35cqw;
+      font-weight: 720;
+      letter-spacing: -0.035em;
+      line-height: 1.05;
+    }
+
+    .slide-header p {
+      color: var(--muted);
+      font-size: 1.85cqw;
+      margin-top: 0.75cqw;
+    }
+
+    .slide-brand {
+      position: absolute;
+      right: 5.4cqw;
+      top: 4.4cqw;
+      width: 5cqw;
+      height: 5cqw;
+    }
+
+    .cover {
+      text-align: center;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(ellipse at 50% 10%, #27344d, var(--slide) 63%);
+    }
+
+    .cover-brand { display: flex; align-items: center; justify-content: center; gap: 0.5cqw; }
+    .cover-brand img { width: 9.6cqw; height: 9.6cqw; flex: none; }
+    .cover h1 { font-size: 6.6cqw; line-height: 0.98; font-weight: 800; letter-spacing: -0.055em; }
+    .cover-title { font-size: 2.8cqw; font-weight: 650; margin-top: 0.65cqw; }
+    .cover-context { font-size: 1.65cqw; color: var(--muted); margin-top: 0.7cqw; }
+
+    .team {
+      width: min(100%, 68cqw);
+      margin: 3.7cqw 0 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 2cqw;
+    }
+
+    .member { --portrait-color: var(--coral); }
+    .member:nth-child(2) { --portrait-color: var(--amber); }
+    .member:nth-child(3) { --portrait-color: var(--green); }
+
+    .member img {
+      width: 9.8cqw;
+      height: 9.8cqw;
+      display: block;
+      margin: 0 auto 0.7cqw;
+      border: 0.22cqw solid var(--portrait-color);
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .member b { display: block; font-size: 2.03cqw; }
+    .member span { color: var(--muted); font-size: 1.36cqw; }
+    .university { margin-top: 3cqw; color: var(--muted); font-size: 1.34cqw; }
+
+    .exhibit {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      align-items: center;
+      margin-top: 2.6cqw;
+      gap: 3cqw;
+    }
+
+    .portal-exhibit {
+      grid-template-columns: 1fr 1fr;
+      align-content: center;
+      gap: 0;
+    }
+
+    .portal-item {
+      padding: 2.7cqw 4.4cqw;
+      border-block: 1px solid var(--line);
+      min-width: 0;
+    }
+
+    .portal-item:first-child { padding-left: 0.2cqw; }
+    .portal-item + .portal-item { border-left: 1px solid var(--line); }
+    .portal-item strong {
+      display: block;
+      font-size: 8.7cqw;
+      line-height: 1.06;
+      font-weight: 790;
+      letter-spacing: -0.065em;
+      color: var(--coral);
+      white-space: nowrap;
+    }
+
+    .portal-item + .portal-item strong { color: var(--amber); }
+    .portal-item strong span { color: var(--muted); font-weight: 450; }
+    .portal-item b { display: block; font-size: 2.45cqw; margin-top: 1.25cqw; }
+    .portal-item p { font-size: 1.69cqw; color: var(--muted); margin-top: 0.48cqw; }
+
+    .demo-exhibit { grid-template-columns: 18cqw minmax(0, 1fr); }
+    .agenda { padding: 0; margin: 0; list-style: none; display: grid; gap: 1.3cqw; }
+    .agenda li {
+      border-left: 0.25cqw solid var(--coral);
+      padding-left: 1.3cqw;
+      font-size: 2.1cqw;
+      font-weight: 650;
+    }
+
+    .evidence { min-width: 0; }
+    .evidence img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border: 1px solid var(--line);
+      border-radius: 0.65cqw;
+    }
+
+    .capture {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 0.65cqw;
+    }
+
+    .capture img {
+      width: var(--image-width, 100%);
+      transform: translateY(var(--image-offset));
+      border: 0;
+      border-radius: 0;
+    }
+
+    .programs-capture {
+      --image-width: 133.333%;
+      --image-offset: -18%;
+      aspect-ratio: 1152 / 554;
+    }
+
+    .simulator-capture {
+      --image-offset: -17.8%;
+      aspect-ratio: 1920 / 779;
+    }
+
+    .ram-details { display: grid; gap: 1.3cqw; }
+    .byte {
+      font-size: 5.15cqw;
+      color: var(--coral);
+      line-height: 1.1;
+      font-weight: 780;
+      letter-spacing: -0.04em;
+    }
+
+    .transfers { margin: 0; display: grid; gap: 0.75cqw; }
+    .transfers div { border-left: 0.25cqw solid var(--line); padding-left: 1cqw; }
+    .transfers dt { font-size: 1.8cqw; font-weight: 750; }
+    .transfers dd { color: var(--muted); font-size: 1.35cqw; margin: 0.16cqw 0 0; }
+    .cache-result { font-size: 1.55cqw; font-weight: 700; white-space: nowrap; }
+    .miss { color: var(--red); }
+    .hit { color: var(--green); }
+    .cache-result span[aria-hidden] { color: var(--muted); margin: 0 0.3cqw; }
+
+    .quantum-exhibit { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 2cqw; }
+    .quantum-exhibit img { background: #fff; }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    button {
+      padding: 0.45rem 0.8rem;
+      min-height: 2.3rem;
+      border: 1px solid var(--line);
+      border-radius: 0.35rem;
+      font: inherit;
+      font-size: 0.9rem;
+      color: var(--text);
+      background: var(--slide);
+      cursor: pointer;
+    }
+
+    button:disabled { opacity: 0.45; cursor: default; }
+    button:enabled:hover { background: var(--panel); }
+    button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+    .position { color: var(--muted); padding: 0 0.45rem; font-variant-numeric: tabular-nums; }
+    :fullscreen .stage { width: min(100%, calc((100dvh - 4.4rem) * 16 / 9)); }
+
+    @media (max-width: 640px) and (orientation: portrait) {
+      .presentation { justify-content: flex-start; }
+      .stage { width: 100%; aspect-ratio: auto; }
+      .slide { min-height: 76dvh; height: auto; padding: 1.45rem; }
+      .slide-header { padding-right: 3rem; }
+      .slide-header h2 { font-size: 2.02rem; }
+      .slide-header p { font-size: 1rem; margin-top: 0.45rem; }
+      .slide-brand { width: 2.7rem; height: 2.7rem; top: 1rem; right: 0.9rem; }
+      .cover { justify-content: center; }
+      .cover-brand img { width: 3.7rem; height: 3.7rem; }
+      .cover h1 { font-size: clamp(2.1rem, 9vw, 3.6rem); }
+      .cover-title { font-size: 1.4rem; margin-top: 0.5rem; }
+      .cover-context, .university { font-size: 0.84rem; margin-top: 0.75rem; }
+      .team { width: 100%; gap: 0.3rem; margin: 1.65rem 0; }
+      .member img { width: min(18vw, 4.5rem); height: min(18vw, 4.5rem); border-width: 2px; }
+      .member b { font-size: 0.96rem; }
+      .member span { font-size: 0.75rem; }
+      .exhibit { margin-top: 1.35rem; gap: 1.25rem; }
+      .portal-exhibit, .demo-exhibit, .quantum-exhibit { grid-template-columns: 1fr; }
+      .portal-item, .portal-item:first-child { padding: 0.8rem 0; }
+      .portal-item + .portal-item { border-left: 0; }
+      .portal-item strong { font-size: 3.6rem; }
+      .portal-item b { font-size: 1.25rem; }
+      .portal-item p { font-size: 1rem; }
+      .agenda { grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+      .agenda li { border-width: 2px; padding-left: 0.45rem; font-size: 1.08rem; }
+      .ram-details { gap: 0.6rem; }
+      .byte { font-size: 2.85rem; }
+      .transfers { grid-template-columns: 1fr 1fr; }
+      .transfers div { border-width: 2px; padding-left: 0.45rem; }
+      .transfers dt, .transfers dd, .cache-result { font-size: 1rem; }
+    }
+
+    @page { size: 13.333in 7.5in; margin: 0; }
+    @media print {
+      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .presentation { display: block; padding: 0; }
+      .stage { display: block; width: 13.333in; aspect-ratio: auto; }
+      .slide, .slide[hidden] {
+        display: flex;
+        width: 100%;
+        height: 7.5in;
+        border: 0;
+        break-after: page;
+      }
+      .slide:last-child { break-after: auto; }
+      .controls { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="presentation">
+    <div class="stage" aria-label="Diapositivas de la defensa final">
+      <section class="slide cover" id="portada" aria-labelledby="title-portada">
+        <div class="cover-brand">
+          <img src="../logo/logo-transparent.png" alt="" width="512" height="512">
+          <h1 id="title-portada">Byte Bakers</h1>
+        </div>
+        <p class="cover-title">Simulador avanzado de computadora en Excel + VBA</p>
+        <p class="cover-context">Defensa final de Arquitectura de Computadoras (SIS-131)</p>
+        <ul class="team" aria-label="Integrantes">
+          <li class="member">
+            <img src="img/adriana.jpg" alt="" width="600" height="600">
+            <b>Adriana</b><span>CPU y buses</span>
+          </li>
+          <li class="member">
+            <img src="img/karen.jpg" alt="" width="600" height="600">
+            <b>Karen</b><span>Memoria y cuántica</span>
+          </li>
+          <li class="member">
+            <img src="img/misael.jpg" alt="" width="600" height="600">
+            <b>Misael</b><span>Editor y periféricos</span>
+          </li>
+        </ul>
+        <p class="university">Universidad Católica Boliviana «San Pablo», Santa Cruz</p>
+      </section>
+
+      <section class="slide" id="portal" aria-labelledby="title-portal" hidden>
+        <img class="slide-brand" src="../logo/logo-transparent.png" alt="" width="512" height="512">
+        <header class="slide-header">
+          <h2 id="title-portal">Portal y cápsulas</h2>
+          <p>GitHub Pages</p>
+        </header>
+        <div class="exhibit portal-exhibit">
+          <div class="portal-item">
+            <strong>ES <span>/</span> EN</strong>
+            <b>Portal bilingüe</b>
+            <p>Subtítulos CC en ambos idiomas</p>
+          </div>
+          <div class="portal-item">
+            <strong>16</strong>
+            <b>Cápsulas</b>
+            <p>8 pares de teoría y práctica</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" id="programs" aria-labelledby="title-programs" hidden>
+        <img class="slide-brand" src="../logo/logo-transparent.png" alt="" width="512" height="512">
+        <header class="slide-header">
+          <h2 id="title-programs">Un programa desde cero</h2>
+          <p>Programs en Excel</p>
+        </header>
+        <div class="exhibit demo-exhibit">
+          <ol class="agenda" aria-label="Acciones de la demostración">
+            <li>Crear</li>
+            <li>Editar y guardar</li>
+            <li>Ejecutar</li>
+            <li>Borrar</li>
+          </ol>
+          <figure class="evidence capture programs-capture">
+            <img src="img/defense-programs.jpg" alt="Hoja Programs de Excel con el catálogo, el botón Compile &amp; Load y los editores de ASM y C++" width="1536" height="816">
+          </figure>
+        </div>
+      </section>
+
+      <section class="slide" id="simulator" aria-labelledby="title-simulator" hidden>
+        <img class="slide-brand" src="../logo/logo-transparent.png" alt="" width="512" height="512">
+        <header class="slide-header">
+          <h2 id="title-simulator">El recorrido de un byte</h2>
+          <p>Buses, caché y RAM</p>
+        </header>
+        <div class="exhibit demo-exhibit">
+          <div class="ram-details">
+            <strong class="byte">2Bh</strong>
+            <dl class="transfers">
+              <div><dt>STORE</dt><dd>CPU a RAM</dd></div>
+              <div><dt>LOAD</dt><dd>Memoria a CPU</dd></div>
+            </dl>
+            <p class="cache-result" aria-label="Primera lectura: miss. Segunda lectura: hit.">
+              <span class="miss">MISS</span><span aria-hidden="true">→</span><span class="hit">HIT</span>
+            </p>
+          </div>
+          <figure class="evidence capture simulator-capture">
+            <img src="img/defense-simulator.png" alt="Hoja Simulator de Excel con LOAD en E2, la MMU, la RAM y los buses activos" width="1920" height="1029">
+          </figure>
+        </div>
+      </section>
+
+      <section class="slide" id="bell" aria-labelledby="title-bell" hidden>
+        <img class="slide-brand" src="../logo/logo-transparent.png" alt="" width="512" height="512">
+        <header class="slide-header">
+          <h2 id="title-bell">Bell en Qiskit</h2>
+          <p>1024 mediciones en AerSimulator</p>
+        </header>
+        <div class="exhibit quantum-exhibit">
+          <figure class="evidence">
+            <img src="img/bell_circuit.png" alt="Circuito de Bell con H, CNOT y medición de ambos qubits" width="694" height="382">
+          </figure>
+          <figure class="evidence">
+            <img src="img/bell_histogram.png" alt="Histograma del experimento: 524 resultados 00, 500 resultados 11 y cero 01 o 10" width="1152" height="704">
+          </figure>
+        </div>
+      </section>
+    </div>
+
+    <nav class="controls" aria-label="Controles de presentación">
+      <button id="previous" type="button" aria-label="Diapositiva anterior" disabled>Anterior</button>
+      <span class="position" id="position" role="status">1 / 5</span>
+      <button id="next" type="button" aria-label="Diapositiva siguiente">Siguiente</button>
+      <button id="fullscreen" type="button">Pantalla completa</button>
+    </nav>
+  </main>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    const previous = document.querySelector("#previous");
+    const next = document.querySelector("#next");
+    const position = document.querySelector("#position");
+    const fullscreen = document.querySelector("#fullscreen");
+    let currentSlide = 0;
+
+    function showSlide() {
+      const id = window.location.hash.slice(1);
+      currentSlide = Math.max(0, slides.findIndex(slide => slide.id === id));
+
+      slides.forEach((slide, index) => {
+        slide.hidden = index !== currentSlide;
+      });
+      previous.disabled = currentSlide === 0;
+      next.disabled = currentSlide === slides.length - 1;
+      position.textContent = (currentSlide + 1) + " / " + slides.length;
+    }
+
+    function goToSlide(index) {
+      if (index < 0 || index >= slides.length || index === currentSlide) return;
+      window.location.hash = slides[index].id;
+    }
+
+    async function toggleFullscreen() {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen();
+      }
+    }
+
+    previous.addEventListener("click", () => goToSlide(currentSlide - 1));
+    next.addEventListener("click", () => goToSlide(currentSlide + 1));
+    fullscreen.addEventListener("click", () => {
+      toggleFullscreen().catch(() => fullscreen.blur());
+    });
+
+    document.addEventListener("fullscreenchange", () => {
+      fullscreen.textContent = document.fullscreenElement ? "Salir de pantalla completa" : "Pantalla completa";
+    });
+
+    document.addEventListener("keydown", event => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+
+      switch (event.key) {
+        case "ArrowLeft":
+        case "PageUp":
+          event.preventDefault();
+          goToSlide(currentSlide - 1);
+          break;
+        case "ArrowRight":
+        case "PageDown":
+          event.preventDefault();
+          goToSlide(currentSlide + 1);
+          break;
+        case "Home":
+          event.preventDefault();
+          goToSlide(0);
+          break;
+        case "End":
+          event.preventDefault();
+          goToSlide(slides.length - 1);
+          break;
+        case " ":
+          if (event.target.closest("button")) return;
+          event.preventDefault();
+          goToSlide(currentSlide + 1);
+          break;
+        case "f":
+        case "F":
+          toggleFullscreen().catch(() => fullscreen.blur());
+          break;
+      }
+    });
+
+    window.addEventListener("hashchange", showSlide);
+    showSlide();
+  </script>
+</body>
+</html>
