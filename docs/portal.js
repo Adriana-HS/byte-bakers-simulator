@@ -12,7 +12,7 @@ const strings = {
   heroAlt: ["Captura de Excel con la CPU, los buses activos y el mapa de memoria de Byte Bakers", "Excel screenshot of the Byte Bakers CPU, active buses, and memory map"],
   heroCaption: ["Simulator · Una lectura de memoria en la hoja de Excel", "Simulator · A memory read in the Excel workbook"],
   download: ["Descargar simulador XLSM", "Download the XLSM simulator"],
-  browse: ["Ver las cápsulas ↓", "Browse the videos ↓"],
+  browse: ["Recorrer con Byte ↓", "Explore with Byte ↓"],
   library: ["Biblioteca de cápsulas", "Video library"],
   captionHelp: ["Para cambiar los subtítulos, abrí la configuración del reproductor y elegí Español o Inglés entre las pistas disponibles.", "To switch captions, open the player's settings and choose Spanish or English from the available tracks."],
   repo: ["Repositorio", "Repository"],

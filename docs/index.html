@@ -8,7 +8,9 @@
   <title>Byte Bakers · SIS-131</title>
   <link rel="icon" href="logo/logo-32.png">
   <link rel="stylesheet" href="portal.css">
+  <link rel="stylesheet" href="byte-guide.css">
   <script src="portal.js" defer></script>
+  <script src="byte-guide.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#contenido" data-text="skip">Saltar al contenido</a>
@@ -42,8 +44,8 @@
           <h1 id="hero-title" data-text="hero">Seguí el recorrido de un byte.</h1>
           <p class="hero-copy" data-text="heroCopy">Explorá la CPU, la jerarquía de memoria y el teclado de una computadora de 8 bits. Usá el simulador de Excel para avanzar micropaso a micropaso.</p>
           <div class="actions">
-            <a class="primary" href="https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm" data-text="download">Descargar simulador XLSM</a>
-            <a class="secondary" href="#capsulas" data-text="browse">Ver las cápsulas <span aria-hidden="true">↓</span></a>
+            <a class="primary" id="workbook-download" href="https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm" data-text="download">Descargar simulador XLSM</a>
+            <a class="secondary" href="#capsulas" id="start-byte-guide" data-text="browse">Recorrer con Byte ↓</a>
           </div>
         </div>
         <figure class="hero-visual">
@@ -116,5 +118,24 @@
       <span data-text="footer">Proyecto final · SIS-131 · Santa Cruz</span>
     </div>
   </footer>
+
+  <aside class="byte-guide" id="byte-guide" aria-labelledby="byte-guide-title" hidden>
+    <div class="byte-guide-head">
+      <h2 id="byte-guide-title">Recorrido Byte</h2>
+      <button type="button" class="byte-guide-close" id="close-byte-guide" aria-label="Cerrar el recorrido">×</button>
+    </div>
+    <div class="byte-route" aria-hidden="true">
+      <div class="byte-route-line">
+        <div class="byte-route-stops"></div>
+        <span class="byte-route-token">B</span>
+      </div>
+    </div>
+    <p class="byte-guide-status" role="status"><span id="byte-guide-count"></span> <strong id="byte-guide-station"></strong></p>
+    <div class="byte-guide-actions">
+      <button type="button" id="byte-guide-previous">Anterior</button>
+      <button type="button" id="byte-guide-next">Siguiente par →</button>
+      <a id="byte-guide-download" hidden>Descargar XLSM ↓</a>
+    </div>
+  </aside>
 </body>
 </html>
