@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Simulador de arquitectura de 8 bits y biblioteca de Byte Bakers para SIS-131.">
+  <meta name="color-scheme" content="light">
+  <title>Byte Bakers · SIS-131</title>
+  <link rel="icon" href="logo/logo-32.png">
+  <link rel="stylesheet" href="portal.css">
+  <link rel="stylesheet" href="byte-guide.css">
+  <script src="portal.js" defer></script>
+  <script src="byte-guide.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#contenido" data-text="skip">Saltar al contenido</a>
+  <header class="mast">
+    <div class="wrap mast-inner">
+      <a class="brand" href="#inicio" aria-label="Byte Bakers">
+        <img src="logo/logo-transparent.png" width="44" height="44" alt="">
+        <strong>Byte Bakers</strong>
+      </a>
+      <nav aria-label="Secciones" data-label="nav">
+        <a href="#capsulas" data-text="navVideos">Cápsulas</a>
+        <a href="#recursos" data-text="navResources">Recursos</a>
+        <a href="#equipo" data-text="navTeam">Equipo</a>
+      </nav>
+      <div class="lang" role="group" aria-label="Idioma" data-label="language">
+        <button type="button" data-language="es" lang="es" aria-label="Español" aria-pressed="true">ES</button>
+        <button type="button" data-language="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="contenido">
+    <section class="hero" id="inicio" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div>
+          <div class="institution">
+            <strong>Universidad Católica Boliviana “San Pablo”</strong>
+            <span data-text="course">Santa Cruz · SIS-131 · Arquitectura de Computadoras</span>
+            <span data-text="faculty">Docente · Ing. Paulo César Loayza Carrasco</span>
+          </div>
+          <h1 id="hero-title" data-text="hero">Seguí el recorrido de un byte.</h1>
+          <p class="hero-copy" data-text="heroCopy">Explorá la CPU, la jerarquía de memoria y el teclado de una computadora de 8 bits. Usá el simulador de Excel para avanzar micropaso a micropaso.</p>
+          <div class="actions">
+            <a class="primary" id="workbook-download" href="https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm" data-text="download">Descargar simulador XLSM</a>
+            <a class="secondary" href="#capsulas" id="start-byte-guide" data-text="browse">Recorrer con Byte ↓</a>
+          </div>
+        </div>
+        <figure class="hero-visual">
+          <div class="screen">
+            <img src="img/portal-simulator.png" width="1920" height="1029" alt="Captura de Excel con la CPU, los buses activos y el mapa de memoria de Byte Bakers" data-alt="heroAlt">
+          </div>
+          <figcaption data-text="heroCaption">Simulator · Una lectura de memoria en la hoja de Excel</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="wrap library" id="capsulas" aria-labelledby="library-title">
+      <div class="section-heading">
+        <h2 id="library-title" data-text="library">Biblioteca de cápsulas</h2>
+        <p id="library-count"></p>
+      </div>
+      <p id="caption-help" class="caption-help" data-text="captionHelp">Para cambiar los subtítulos, abrí la configuración del reproductor y elegí Español o Inglés entre las pistas disponibles.</p>
+      <div id="video-pairs" class="pairs"></div>
+      <noscript>
+        <p>Activá JavaScript para abrir la galería. You can also find the videos on the team’s channels.</p>
+        <ul>
+          <li><a href="https://www.youtube.com/@ahs77/videos">Adriana Hernández</a></li>
+          <li><a href="https://www.youtube.com/@KARENLIZLANDIVARZAMBRANA/videos">Karen Liz Landívar Zambrana</a></li>
+          <li><a href="https://www.youtube.com/@MISAELALVAROGUZMANVILLARROEL/videos">Misael Álvaro Guzmán Villarroel</a></li>
+        </ul>
+      </noscript>
+    </section>
+
+    <section class="resources" id="recursos" aria-labelledby="resources-title">
+      <div class="wrap">
+        <div class="section-heading"><h2 id="resources-title" data-text="navResources">Recursos</h2></div>
+        <ul class="resource-list">
+          <li><a href="https://github.com/Adriana-HS/byte-bakers-simulator" data-text="repo">Repositorio</a></li>
+          <li><a href="https://github.com/users/Adriana-HS/projects/4" data-text="board">Tablero Kanban</a></li>
+          <li><a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/README.md" id="manual" data-text="manual">Manual del simulador</a></li>
+          <li id="slides-resource">
+            <a href="slides/final.html" data-text="slides" hidden>Diapositivas de la defensa</a>
+            <span class="unavailable" data-text="slidesPending">Diapositivas de la defensa · pendientes</span>
+          </li>
+          <li><a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/cuantica/bell_qiskit.py" data-text="bellCode">Experimento de Bell · código Qiskit</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="wrap team" id="equipo" aria-labelledby="team-title">
+      <div class="section-heading"><h2 id="team-title" data-text="team">El equipo</h2></div>
+      <div class="people">
+        <article class="person">
+          <img src="slides/img/adriana.jpg" width="600" height="600" loading="lazy" alt="">
+          <h3>Adriana Hernández</h3>
+          <p data-text="adriana">Diseño de la CPU, ISA y buses. Integra el libro y documenta el recorrido de las instrucciones.</p>
+        </article>
+        <article class="person">
+          <img src="slides/img/karen.jpg" width="600" height="600" loading="lazy" alt="">
+          <h3>Karen Liz Landívar Zambrana</h3>
+          <p data-text="karen">Diseño de memoria, caché y MMU. Implementa las pruebas de paginación y el experimento de Bell.</p>
+        </article>
+        <article class="person">
+          <img src="slides/img/misael.jpg" width="600" height="600" loading="lazy" alt="">
+          <h3>Misael Álvaro Guzmán Villarroel</h3>
+          <p data-text="misael">Interfaz, animación y periféricos. Implementa el editor de programas y la integración visual del simulador.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <strong>Byte Bakers</strong>
+      <span data-text="footer">Proyecto final · SIS-131 · Santa Cruz</span>
+    </div>
+  </footer>
+
+  <aside class="byte-guide" id="byte-guide" aria-labelledby="byte-guide-title" hidden>
+    <div class="byte-guide-head">
+      <h2 id="byte-guide-title">Recorrido Byte</h2>
+      <button type="button" class="byte-guide-close" id="close-byte-guide" aria-label="Cerrar el recorrido">×</button>
+    </div>
+    <div class="byte-route" aria-hidden="true">
+      <div class="byte-route-line">
+        <div class="byte-route-stops"></div>
+        <span class="byte-route-token">B</span>
+      </div>
+    </div>
+    <p class="byte-guide-status" role="status"><span id="byte-guide-count"></span> <strong id="byte-guide-station"></strong></p>
+    <div class="byte-guide-actions">
+      <button type="button" id="byte-guide-previous">Anterior</button>
+      <button type="button" id="byte-guide-next">Siguiente par →</button>
+      <a id="byte-guide-download" hidden>Descargar XLSM ↓</a>
+    </div>
+  </aside>
+</body>
+</html>

@@ -26,7 +26,6 @@ Private Const CLR_CLK_ON As Long = &H5AD8D8&     ' RGB(216,216,90) CLK pulse
 Private Const CLR_ISA_HL As Long = &HC8E8FF&     ' RGB(255,232,200) ISA row
 
 Private mPrevIsaRow As Long
-Private mPrevMicro As Integer
 Private mLastClock As Long
 Private histCw(1 To 8) As Long
 Private histN As Integer
@@ -48,7 +47,6 @@ Public Sub BuildCPUPanel(ByVal ws As Worksheet)
     On Error GoTo EH
     UI_ClearTransfer
     mPrevIsaRow = 0
-    mPrevMicro = 0
     mLastClock = -1
     histN = 0
     histAt = 0
@@ -104,7 +102,7 @@ Public Sub BuildCPUPanel(ByVal ws As Worksheet)
 
     ' --- Buses. Label, then a full horizontal wire the arrow can follow. ---
     y = PANEL_T + 216
-    AddBox ws, "lbl_Buses", PANEL_L, y, 250, 12, "BUSES    INT 9-bit     EXT 8-bit", CLR_CHIP
+    AddBox ws, "lbl_Buses", PANEL_L, y, 250, 12, "BUSES  /  INT_ADDR 9-bit  /  OTHER LANES 8-bit", CLR_CHIP
     y = y + 14
     AddBusRow ws, "val_INT_ADDR", "INT HiZ", PFX_WIRE & "INT_ADDR", y
     y = y + 14
@@ -260,20 +258,19 @@ Public Sub RefreshCPUPanel()
     UI_SetHighZ PFX_WIRE & "DATA"
 
     ' Bus values
-    UI_SetText "val_INT_ADDR", "INT " & BusHex(Bus.IntAddr, True)
-    UI_SetText "val_EXT_ADDR", "EXT " & BusHex(Bus.ExtAddr, False)
-    UI_SetText "val_INT_DATA", "ID " & IIf(Bus.Internal, BusHex(Bus.Data, False), "HiZ")
-    UI_SetText "val_DATA", "D " & IIf(Not Bus.Internal And Bus.Data <> HIGH_Z, BusHex(Bus.Data, False), _
-        IIf(Bus.Data = HIGH_Z, "HiZ", BusHex(Bus.Data, False)))
+    UI_SetText "val_INT_ADDR", "INT_ADDR " & BusHex(Bus.IntAddr, True)
+    UI_SetText "val_EXT_ADDR", "ADDR " & BusHex(Bus.ExtAddr, False)
+    UI_SetText "val_INT_DATA", "INT_DATA " & IIf(Bus.Internal, BusHex(Bus.Data, False), "HiZ")
+    UI_SetText "val_DATA", "DATA " & IIf(Bus.Internal, "HiZ", BusHex(Bus.Data, False))
 
     ' Active address driver
     If Len(Bus.AddrDriver) > 0 And Bus.IntAddr <> HIGH_Z Then
         UI_Highlight PFX_BUF & Bus.AddrDriver, CLR_ACTIVE
         UI_SetText PFX_BUF & Bus.AddrDriver, ">"
-        UI_Highlight PFX_WIRE & "INT_ADDR", CLR_ACTIVE
+        UI_Highlight PFX_WIRE & "INT_ADDR", CLR_LOAD
     End If
     If Bus.ExtAddr <> HIGH_Z Then
-        UI_Highlight PFX_WIRE & "ADDR", CLR_ACTIVE
+        UI_Highlight PFX_WIRE & "ADDR", CLR_LOAD
     End If
 
     ' Active data driver (coral) + wire
@@ -299,7 +296,9 @@ Public Sub RefreshCPUPanel()
     End If
 
     ' Transfer label e.g. MDR -> AX
-    If Len(Bus.DataDriver) > 0 And Len(recv) > 0 Then
+    If CurrentPhaseText() = "STORE" Or CurrentPhaseText() = "WRITEBACK" Then
+        UI_SetText "lbl_Transfer", CurrentTransferText()
+    ElseIf Len(Bus.DataDriver) > 0 And Len(recv) > 0 Then
         UI_SetText "lbl_Transfer", Bus.DataDriver & " -> " & recv
     ElseIf Len(Bus.AddrDriver) > 0 And (cw And SIG_LD_MAR) <> 0 Then
         UI_SetText "lbl_Transfer", Bus.AddrDriver & " -> MAR"
@@ -347,7 +346,6 @@ Public Sub RefreshCPUPanel()
     PaintPhase
     PaintTimeline
     PaintHistory
-    mPrevMicro = MicroStep
 
     ' Re-apply register text after fill changes
     PaintReg "AX", CPU.R(R_AX), False
@@ -467,27 +465,6 @@ Private Sub NoteHistory()
     histCw(histAt) = Bus.Ctrl
 End Sub
 
-Private Sub CurrentPlace(ByRef phase As String, ByRef fetchNow As Integer, ByRef execNow As Integer)
-    phase = "FETCH"
-    fetchNow = 0
-    execNow = 0
-    If MicroStep > 7 Then
-        phase = "EXECUTE"
-        fetchNow = 6
-        execNow = MicroStep - 7
-    ElseIf MicroStep = 7 Then
-        phase = "DECODE"
-        fetchNow = 6
-    ElseIf MicroStep >= 2 And MicroStep <= 6 Then
-        phase = "FETCH"
-        fetchNow = MicroStep - 1
-    ElseIf MicroStep = 1 And mPrevMicro > 7 Then
-        phase = "EXECUTE"
-        fetchNow = 6
-        execNow = mPrevMicro - 6
-    End If
-End Sub
-
 Private Function ExecSlots() As Integer
     Dim op As Integer, reg As Integer, operand As Integer
     Dim fam As String, st As String, sg As String, cy As Integer
@@ -504,35 +481,28 @@ End Function
 
 Private Sub PaintPhase()
     Dim phase As String
-    Dim fetchNow As Integer
-    Dim execNow As Integer
-    Dim fill As Long
-    CurrentPlace phase, fetchNow, execNow
+    phase = CurrentPhaseText()
     UI_SetText "phs_Now", phase
-    If phase = "EXECUTE" Then
-        fill = CLR_HIT
-    ElseIf phase = "DECODE" Then
-        fill = CLR_LOAD
-    Else
-        fill = CLR_ACTIVE
-    End If
-    UI_SetFill "phs_Now", fill
+    UI_SetFill "phs_Now", MicroPhaseColor(phase)
 End Sub
 
 Private Sub PaintTimeline()
-    Dim phase As String
     Dim fetchNow As Integer
     Dim execNow As Integer
     Dim i As Integer
     Dim nExec As Integer
-    CurrentPlace phase, fetchNow, execNow
+    fetchNow = CompletedMicroStep()
+    If fetchNow > 6 Then
+        execNow = fetchNow - 6
+        fetchNow = 6
+    End If
     nExec = ExecSlots()
     For i = 1 To 6
         PaintStep "tl_F" & i, i, fetchNow, True
     Next i
     For i = 1 To 3
         If i <= nExec Then
-            PaintStep "tl_E" & i, i, execNow, (phase = "EXECUTE")
+            PaintStep "tl_E" & i, i, execNow, (execNow > 0)
         Else
             UI_SetFill "tl_E" & i, CLR_CHIP
         End If
@@ -605,6 +575,7 @@ Public Function Test_PanelCPU() As Long
     Dim ws As Worksheet
     Dim names As Variant
     Dim i As Integer
+    Dim previousDelay As Long
 
     On Error Resume Next
     Set ws = ThisWorkbook.Worksheets(SH_SIM)
@@ -614,6 +585,10 @@ Public Function Test_PanelCPU() As Long
         Exit Function
     End If
 
+    previousDelay = AnimDelay
+    AnimDelay = 0
+    ResetMachine
+    ResetControlUnit
     BuildCPUPanel ws
 
     names = Array( _
@@ -649,8 +624,8 @@ Public Function Test_PanelCPU() As Long
     fails = fails + PanCheck("inside CPU frame", ShapeInsideCpu(ws, "tl_F1") And ShapeInsideCpu(ws, "phs_Now") And ShapeInsideCpu(ws, "hist_8") And ShapeInsideCpu(ws, PFX_SIG & "En_IR_D"))
     fails = fails + PanCheck("above I/O frame", ShapeAboveIo(ws, "tl_F6") And ShapeAboveIo(ws, PFX_SIG & "CLK") And ShapeAboveIo(ws, "hist_1"))
 
-    MicroStep = 3
-    RefreshCPUPanel
+    StepMicro
+    StepMicro
     fails = fails + PanCheck("F2 is the current fetch", ws.Shapes("tl_F2").Fill.ForeColor.RGB = CLR_ACTIVE)
     fails = fails + PanCheck("F1 is already dim", ws.Shapes("tl_F1").Fill.ForeColor.RGB = CLR_HIGHZ)
     fails = fails + PanCheck("F3 is still waiting", ws.Shapes("tl_F3").Fill.ForeColor.RGB = CLR_CHIP)
@@ -668,6 +643,7 @@ Public Function Test_PanelCPU() As Long
     ReleaseBuses
     Bus.Clk = False
     RefreshCPUPanel
+    AnimDelay = previousDelay
 
     Debug.Print IIf(fails = 0, "Test_PanelCPU: ALL OK", "Test_PanelCPU: " & fails & " FAIL(S)")
     Test_PanelCPU = fails

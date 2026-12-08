@@ -8,30 +8,64 @@ Option Explicit
 ' =====================================================================
 
 Public Function MemRead(ByVal vaddr As Integer, ByVal isInstr As Boolean) As Integer
-    Dim paddr As Integer
+    Dim paddr As Integer, l1Hits As Long, l2Hits As Long, caches As Long
+    Dim hits As Long, misses As Long
+    Dim source As String, operation As String
+
     paddr = Translate(vaddr, False)
+    operation = IIf(isInstr, "FETCH", "READ")
     If vaddr \ PAGE_SIZE = IO_VPAGE Then
-        MemRead = RAM(paddr)                 ' I/O: no cache
-    ElseIf isInstr Then
-        MemRead = CacheReadL1I(paddr)        ' fetch
+        MemRead = RAM(paddr)
+        source = "I/O"
     Else
-        MemRead = CacheReadL1D(paddr)        ' LOAD
+        l1Hits = Stats.L1IHit + Stats.L1DHit
+        l2Hits = Stats.L2Hit
+        If isInstr Then
+            MemRead = CacheReadL1I(paddr)
+            caches = SIM_CACHE_L1I
+        Else
+            MemRead = CacheReadL1D(paddr)
+            caches = SIM_CACHE_L1D
+        End If
+
+        If Stats.L1IHit + Stats.L1DHit > l1Hits Then
+            source = IIf(isInstr, "L1I", "L1D")
+            hits = caches
+        Else
+            misses = caches
+            caches = caches Or SIM_CACHE_L2
+            If Stats.L2Hit > l2Hits Then
+                source = "L2"
+                hits = SIM_CACHE_L2
+            Else
+                source = "RAM"
+                misses = misses Or SIM_CACHE_L2
+            End If
+        End If
     End If
+    RecordSimulatorMemoryAccess vaddr, paddr, MemRead, operation, source, caches, hits, misses
 End Function
 
 Public Sub MemWrite(ByVal vaddr As Integer, ByVal value As Integer)
-    Dim paddr As Integer, b As Integer
+    Dim paddr As Integer, b As Integer, l1Hits As Long, l2Hits As Long, caches As Long
     b = value And BYTE_MAX                   ' memory stores 8 bits
     paddr = Translate(vaddr, True)
     If vaddr \ PAGE_SIZE = IO_VPAGE Then
         RAM(paddr) = b                       ' I/O: no cache
+        RecordSimulatorMemoryAccess vaddr, paddr, b, "WRITE", "I/O"
     Else
+        l1Hits = Stats.L1DHit
+        l2Hits = Stats.L2Hit
         CacheWriteL1D paddr, b               ' write-through
+        If Stats.L1DHit > l1Hits Then caches = caches Or SIM_CACHE_L1D
+        If Stats.L2Hit > l2Hits Then caches = caches Or SIM_CACHE_L2
+        RecordSimulatorMemoryAccess vaddr, paddr, b, "WRITE", "RAM", caches, caches, _
+            (SIM_CACHE_L1D Or SIM_CACHE_L2) And Not caches
     End If
 End Sub
 
 ' ---------- TEST ----------
-Public Sub Test_MemAccess()
+Public Function Test_MemAccess() As Long
     Dim fails As Integer
     InitPageTable
     With PageTable(13)
@@ -62,4 +96,5 @@ Public Sub Test_MemAccess()
 
     InitPageTable
     Debug.Print IIf(fails = 0, "Test_MemAccess: ALL OK", "Test_MemAccess: " & fails & " FAIL(S)")
-End Sub
+    Test_MemAccess = fails
+End Function

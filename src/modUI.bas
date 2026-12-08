@@ -248,8 +248,10 @@ Public Sub UI_AnimateTransfer(ByVal fromShape As String, ByVal toShape As String
     UI_Badge "en", fromShape, "EN", CLR_ACTIVE
     UI_Wait
 
-    ' Beat 2: the bus carries the value
-    If Len(busWire) > 0 Then UI_SetFill busWire, CLR_ACTIVE
+    ' Beat 2: the bus carries the value. Address lanes use amber throughout the map.
+    If Len(busWire) > 0 Then
+        UI_SetFill busWire, IIf(busWire = PFX_WIRE & "INT_ADDR" Or busWire = PFX_WIRE & "ADDR", CLR_LOAD, CLR_ACTIVE)
+    End If
 
     ' Beat 3: the value token travels along the bus
     UI_MoveTokenViaBus "tok", fromShape, toShape, busWire, value
@@ -281,63 +283,89 @@ End Sub
 ' Moves the value token source -> bus -> destination in right angles.
 ' Instant when AnimDelay = 0 (the arrow alone shows the transfer).
 Public Sub UI_MoveTokenViaBus(ByVal tokenName As String, ByVal fromShape As String, _
-        ByVal toShape As String, ByVal busWire As String, ByVal label As String)
-    Dim a As Shape, b As Shape, tk As Shape
+        ByVal toShape As String, ByVal busWire As String, ByVal label As String, _
+        Optional ByVal color As Long = CLR_ACTIVE, Optional ByVal followArrow As Boolean = False)
+    Dim a As Shape, b As Shape
     Dim xs() As Single, ys() As Single
-    Dim seg As Integer, i As Integer, steps As Integer
-    Dim segLen As Single, totalLen As Single
-    Dim travelMs As Long
 
+    If AnimDelay <= 0 Then Exit Sub
     Set a = Shp(fromShape)
     Set b = Shp(toShape)
     If a Is Nothing Or b Is Nothing Then Exit Sub
-    EnsureAnimDelay
-    If AnimDelay = 0 Then Exit Sub
+    RoutePoints a, b, busWire, xs, ys, followArrow
+    UI_MoveTokenAlongPoints a.Parent, tokenName, label, color, xs, ys
+End Sub
 
-    RoutePoints a, b, busWire, xs, ys
+Public Sub UI_MoveTokenAlongPoints(ByVal ws As Worksheet, ByVal tokenName As String, ByVal label As String, _
+        ByVal color As Long, ByRef xs() As Single, ByRef ys() As Single, Optional ByVal arrivalMs As Long = 0)
+    Dim tk As Shape, seg As Long, i As Long, steps As Long
+    Dim segLen As Single, totalLen As Single, width As Single
+    Dim travelMs As Long, stepClock As Long, waitMs As Long, wasRunning As Boolean
+
+    If AnimDelay <= 0 Then Exit Sub
     For seg = 1 To UBound(xs)
         totalLen = totalLen + Abs(xs(seg) - xs(seg - 1)) + Abs(ys(seg) - ys(seg - 1))
     Next seg
     If totalLen <= 0 Then Exit Sub
     travelMs = 2 * ClampedDelay(AnimDelay)
 
-    Set tk = UI_AddBox(a.Parent, ANIM_PFX & tokenName, xs(0) - 20, ys(0) - 10, 40, 20, label, CLR_ACTIVE)
-    tk.TextFrame2.TextRange.Font.Bold = msoTrue
-    tk.TextFrame2.TextRange.Font.Size = 9
+    stepClock = Clock
+    wasRunning = RunFlag
+    width = IIf(Len(label) > 5, 56, 40)
+    On Error GoTo Cleanup
+    Set tk = UI_AddBox(ws, ANIM_PFX & tokenName, xs(0) - width / 2, ys(0) - 10, width, 20, label, color)
+    With tk.Line
+        .Visible = msoTrue
+        .ForeColor.RGB = CLR_TEXT
+        .Weight = 1.25
+    End With
+    With tk.TextFrame2
+        .MarginLeft = 1
+        .MarginRight = 1
+        .TextRange.Font.Bold = msoTrue
+        .TextRange.Font.Size = 9
+    End With
 
     For seg = 1 To UBound(xs)
         segLen = Abs(xs(seg) - xs(seg - 1)) + Abs(ys(seg) - ys(seg - 1))
         If segLen > 0 Then
-            steps = CInt(segLen / 10)
-            If steps < 2 Then steps = 2
+            waitMs = CLng(travelMs * segLen / totalLen)
+            steps = 1 + waitMs \ 18
             For i = 1 To steps
-                tk.Left = xs(seg - 1) + (xs(seg) - xs(seg - 1)) * i / steps - 20
+                If Clock <> stepClock Or (wasRunning And Not RunFlag) Then GoTo Cleanup
+                tk.Left = xs(seg - 1) + (xs(seg) - xs(seg - 1)) * i / steps - width / 2
                 tk.Top = ys(seg - 1) + (ys(seg) - ys(seg - 1)) * i / steps - 10
-                UI_Wait CLng(travelMs * (segLen / totalLen) / steps)
+                UI_Wait waitMs \ steps
             Next i
         End If
     Next seg
-    tk.Delete
+    If arrivalMs > 0 And Clock = stepClock And (Not wasRunning Or RunFlag) Then UI_Wait arrivalMs
+
+Cleanup:
+    On Error Resume Next
+    If Not tk Is Nothing Then tk.Delete
 End Sub
 
 ' Arrow along the same route as the token; stays until UI_ClearTransfer.
 Public Function UI_ShowArrow(ByVal arrowName As String, ByVal fromShape As String, _
         ByVal toShape As String, Optional ByVal busWire As String = "", _
         Optional ByVal clr As Long = CLR_TEXT) As Shape
-    Dim a As Shape, b As Shape, s As Shape
+    Dim a As Shape, b As Shape
     Dim xs() As Single, ys() As Single
-    Dim fb As FreeformBuilder
-    Dim i As Integer
-    Dim nm As String
 
     Set a = Shp(fromShape)
     Set b = Shp(toShape)
     If a Is Nothing Or b Is Nothing Then Exit Function
-    nm = ANIM_PFX & arrowName
-
     RoutePoints a, b, busWire, xs, ys, True
-    On Error Resume Next: a.Parent.Shapes(nm).Delete: On Error GoTo 0
-    Set fb = a.Parent.Shapes.BuildFreeform(msoEditingAuto, xs(0), ys(0))
+    Set UI_ShowArrow = UI_ShowArrowAlongPoints(a.Parent, arrowName, xs, ys, clr)
+End Function
+
+Public Function UI_ShowArrowAlongPoints(ByVal ws As Worksheet, ByVal arrowName As String, _
+        ByRef xs() As Single, ByRef ys() As Single, ByVal clr As Long) As Shape
+    Dim s As Shape, fb As FreeformBuilder, i As Long, nm As String
+    nm = ANIM_PFX & arrowName
+    On Error Resume Next: ws.Shapes(nm).Delete: On Error GoTo 0
+    Set fb = ws.Shapes.BuildFreeform(msoEditingAuto, xs(0), ys(0))
     For i = 1 To UBound(xs)
         fb.AddNodes msoSegmentLine, msoEditingAuto, xs(i), ys(i)
     Next i
@@ -350,7 +378,7 @@ Public Function UI_ShowArrow(ByVal arrowName As String, ByVal fromShape As Strin
     s.Line.EndArrowheadStyle = msoArrowheadTriangle
     s.Line.EndArrowheadLength = msoArrowheadLong
     s.Line.EndArrowheadWidth = msoArrowheadWide
-    Set UI_ShowArrow = s
+    Set UI_ShowArrowAlongPoints = s
 End Function
 
 ' Small chip (EN / LD / Z / EN!) on the top-right corner of a shape.

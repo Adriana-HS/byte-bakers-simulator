@@ -215,31 +215,36 @@ End Sub
 
 ' Repaints the mini summary from the machine state. Does nothing if the
 ' Simulator sheet or the mini shapes do not exist yet.
-Private Sub RefreshMiniMemory()
-    Dim ws As Worksheet, i As Integer, k As Integer
-    Dim owner As Integer, base As Integer, preview As String
+Public Sub RefreshMiniMemory()
+    Dim ws As Worksheet, i As Integer, owner As Integer, selected As Integer
+    Dim color As Long, caption As String
     On Error Resume Next
     Set ws = ThisWorkbook.Worksheets(SH_SIM)
     On Error GoTo 0
     If ws Is Nothing Then Exit Sub
     If Not HasShape(ws, MINI_PREFIX & "0") Then Exit Sub
 
+    selected = SelectedFrameNumber()
     For i = 0 To NUM_FRAMES - 1
-        If i <> IO_FRAME Then
-            owner = FrameOwner(i)
-            If owner < 0 Then
-                UI_SetText MINI_PREFIX & i, "F" & i & vbLf & "free"
-                UI_SetFill MINI_PREFIX & i, CLR_HIGHZ
-            Else
-                base = i * PAGE_SIZE
-                preview = ""
-                For k = 0 To BytesToShow() - 1
-                    If k > 0 Then preview = preview & " "
-                    preview = preview & FormatByte(RAM(base + k))
-                Next k
-                UI_SetText MINI_PREFIX & i, "F" & i & "  P" & owner & vbLf & preview
-                UI_SetFill MINI_PREFIX & i, CLR_LOAD
-            End If
+        owner = FrameOwner(i)
+        color = CLR_SURFACE
+        If i = IO_FRAME Then
+            caption = "I/O (P" & IO_VPAGE & ")"
+        ElseIf owner < 0 Then
+            caption = "free"
+            color = CLR_HIGHZ
+        Else
+            caption = "P" & owner
+        End If
+        If SimulatorFrameIsActive(i) Then color = CLR_LOAD
+        UI_SetText MINI_PREFIX & i, "F" & i & vbLf & caption
+        UI_SetFill MINI_PREFIX & i, color
+        If HasShape(ws, MINI_PREFIX & i) Then
+            With ws.Shapes(MINI_PREFIX & i).Line
+                .Visible = IIf(i = selected, msoTrue, msoFalse)
+                .ForeColor.RGB = CLR_HIGHZ
+                .Weight = 2
+            End With
         End If
     Next i
 
@@ -471,26 +476,52 @@ Private Sub PaintLastEditedByte(ByVal ws As Worksheet)
     cel.Font.Color = UI_InkFor(CLR_ACTIVE)
 End Sub
 
-' True if txt is 1 or 2 hex digits
-Private Function IsHexByte(ByVal txt As String) As Boolean
-    Dim i As Integer, ch As String
-    If Len(txt) < 1 Or Len(txt) > 2 Then Exit Function
-    For i = 1 To Len(txt)
-        ch = Mid$(txt, i, 1)
-        If InStr("0123456789ABCDEFabcdef", ch) = 0 Then Exit Function
-    Next i
-    IsHexByte = True
-End Function
-
 ' Called by Worksheet_Change of the Memory sheet. For every changed cell
 ' inside the editor grid: writes the byte to RAM, marks its page dirty (so
 ' the edit is saved to swap if the page is evicted), invalidates the cache
 ' lines of that frame and refreshes the panel. A value that is not 1-2 hex
 ' digits is rejected and the cell gets the real RAM value back.
+Public Function TryEditRamByte(ByVal addr As Integer, ByVal inputValue As Variant, _
+        Optional ByVal radix As Integer = 16) As Boolean
+    Dim pfn As Integer, owner As Integer, value As Integer
+    If addr < 0 Or addr >= RAM_SIZE Then Exit Function
+    If IsError(inputValue) Or IsNull(inputValue) Then Exit Function
+    If Not TryParseMemoryByte(Trim$(CStr(inputValue)), radix, value) Then Exit Function
+
+    pfn = addr \ PAGE_SIZE
+    RAM(addr) = value
+    InvalidateFrame pfn
+    owner = FrameOwner(pfn)
+    If owner >= 0 Then PageTable(owner).Dirty = True
+    TryEditRamByte = True
+End Function
+
+Private Function TryParseMemoryByte(ByVal text As String, ByVal radix As Integer, _
+        ByRef value As Integer) As Boolean
+    Dim maxDigits As Integer, i As Integer, digit As Integer
+    text = UCase$(text)
+    Select Case radix
+        Case 16
+            maxDigits = 2
+            If Right$(text, 1) = "H" Then text = Left$(text, Len(text) - 1)
+        Case 10: maxDigits = 3
+        Case 2: maxDigits = DATA_BITS
+        Case Else: Exit Function
+    End Select
+    If Len(text) < 1 Or Len(text) > maxDigits Then Exit Function
+    For i = 1 To Len(text)
+        digit = InStr(1, "0123456789ABCDEF", Mid$(text, i, 1), vbBinaryCompare) - 1
+        If digit < 0 Or digit >= radix Then Exit Function
+        value = value * radix + digit
+        If value > BYTE_MAX Then Exit Function
+    Next i
+    TryParseMemoryByte = True
+End Function
+
 Public Sub OnMemoryCellEdit(ByVal Target As Range)
     Dim ws As Worksheet, hit As Range, cel As Range
-    Dim pfn As Integer, idx As Integer, addr As Integer, owner As Integer
-    Dim txt As String, oldEv As Boolean, changed As Boolean
+    Dim pfn As Integer, idx As Integer, addr As Integer
+    Dim oldEv As Boolean, changed As Boolean
     Set ws = ThisWorkbook.Worksheets(SH_MEM)
     If editSel = 0 Then Exit Sub
     Set hit = Intersect(Target, ws.Range(EDIT_RANGE))
@@ -504,20 +535,11 @@ Public Sub OnMemoryCellEdit(ByVal Target As Range)
     For Each cel In hit.Cells
         idx = (cel.row - EDIT_FIRST_ROW) * EDIT_COLS + (cel.Column - 1)
         addr = pfn * PAGE_SIZE + idx
-        txt = Trim$(CStr(cel.value))
-        If IsHexByte(txt) Then
-            RAM(addr) = CInt(CLng("&H" & txt))
-            InvalidateFrame pfn
-            owner = FrameOwner(pfn)
-            If owner >= 0 Then
-                PageTable(owner).Dirty = True
-            End If
+        If TryEditRamByte(addr, cel.Value2) Then
             lastEditPfn = pfn
             lastEditIdx = idx
             lastEditOn = True
             changed = True
-        Else
-            Debug.Print "OnMemoryCellEdit: '" & txt & "' is not a hex byte, value restored"
         End If
         cel.value = Right$("0" & Hex$(RAM(addr) And BYTE_MAX), 2)
     Next cel
@@ -541,6 +563,7 @@ End Sub
 Public Sub RefreshMemoryPanel()
     Dim ws As Worksheet, i As Integer, k As Integer
     Dim owner As Integer, base As Integer, preview As String
+    RefreshSimulatorMemory
     Set ws = ThisWorkbook.Worksheets(SH_MEM)
 
     ' If the panel was never drawn, draw it first
@@ -574,7 +597,6 @@ Public Sub RefreshMemoryPanel()
     PaintPolicySelector ws
     PaintFormatSelector ws
     RefreshEditGrid ws
-    RefreshMiniMemory
 End Sub
 
 ' One cache box back to grey, its label chip empty
@@ -610,7 +632,7 @@ Public Sub ShowTranslation(ByVal vpn As Integer, ByVal offset As Integer)
 End Sub
 
 ' Binary text of v with a fixed number of bits
-Private Function ToBin(ByVal v As Integer, ByVal bits As Integer) As String
+Public Function ToBin(ByVal v As Integer, ByVal bits As Integer) As String
     Dim i As Integer, s As String
     For i = bits - 1 To 0 Step -1
         s = s & CStr((v \ (2 ^ i)) Mod 2)
@@ -626,6 +648,7 @@ Public Sub UI_PageFaultFlash(ByVal vpn As Integer)
     If AnimDelay <= 0 Then Exit Sub
     If vpn < 0 Or vpn >= NUM_VPAGES Then Exit Sub
     Set ws = ThisWorkbook.Worksheets(SH_MEM)
+    If ws.Visible <> xlSheetVisible Then Exit Sub
     r = PT_FIRST_ROW + vpn
 
     ' Remember the original look of the 5 cells (A..E)
@@ -669,6 +692,7 @@ Public Sub UI_AnimateSwapIn(ByVal vpn As Integer, ByVal pfn As Integer)
     If pfn < 0 Or pfn >= NUM_FRAMES Then Exit Sub
     If pfn = IO_FRAME Then Exit Sub
     Set ws = ThisWorkbook.Worksheets(SH_MEM)
+    If ws.Visible <> xlSheetVisible Then Exit Sub
     If Not HasShape(ws, PFX_FRM & pfn) Then BuildMemoryPanel
     Set frm = ws.Shapes(PFX_FRM & pfn)
 
@@ -700,6 +724,7 @@ Public Sub UI_AnimateLineFill(ByVal idx As Integer, ByVal Target As String)
     If AnimDelay <= 0 Then Exit Sub
     If idx < 0 Or idx >= L2_LINES Then Exit Sub
     Set ws = ThisWorkbook.Worksheets(SH_MEM)
+    If ws.Visible <> xlSheetVisible Then Exit Sub
     If Not HasShape(ws, "l2_line" & idx) Then Exit Sub
     If Not HasShape(ws, Target) Then Exit Sub
     Set src = ws.Shapes("l2_line" & idx)
@@ -1206,9 +1231,12 @@ End Sub
 
 Public Sub Test_MiniMemory()
     Dim fails As Integer, i As Integer, ws As Worksheet, t As String
+    Dim oldSimulatorFormat As String
     Dim oldOwner As Integer, oldB0 As Integer, oldB1 As Integer, oldB2 As Integer
-    Dim oldFmt As Integer, oldPolicy As Integer
+    Dim oldFmt As Integer, oldPolicy As Integer, oldClock As Long
     Set ws = ThisWorkbook.Worksheets(SH_SIM)
+    oldClock = Clock
+    Clock = Clock + 1
     BuildMemoryPanel
     BuildMiniMemory ws
 
@@ -1217,6 +1245,8 @@ Public Sub Test_MiniMemory()
     oldB0 = RAM(0): oldB1 = RAM(1): oldB2 = RAM(2)
     oldFmt = viewFmt
     oldPolicy = ReplacePolicy
+    oldSimulatorFormat = SimulatorByteFormat()
+    SetSimulatorByteFormat "HEX"
     viewFmt = FMT_HEX
 
     ' 1) Every mini shape exists
@@ -1232,14 +1262,20 @@ Public Sub Test_MiniMemory()
     RefreshMemoryPanel
     t = ws.Shapes(MINI_PREFIX & "0").TextFrame2.TextRange.text
     If InStr(t, "P3") = 0 Then fails = fails + 1: Debug.Print "  FAIL  2: mini_0 must show P3, got: " & Replace(t, vbLf, "/")
-    If InStr(t, "1A FF 05") = 0 Then fails = fails + 1: Debug.Print "  FAIL  2: mini_0 must show 1A FF 05, got: " & Replace(t, vbLf, "/")
-    If ws.Shapes(MINI_PREFIX & "0").fill.ForeColor.RGB <> CLR_LOAD Then fails = fails + 1: Debug.Print "  FAIL  2: occupied mini frame must use CLR_LOAD"
+    If InStr(t, "1A FF 05") > 0 Then fails = fails + 1: Debug.Print "  FAIL  2: mini_0 must leave byte values to the RAM grid"
+    If ws.Cells(SimulatorMemorySectionRow("RAM") + 5, 1).Value2 <> "1Ah" Then
+        fails = fails + 1: Debug.Print "  FAIL  2: physical RAM grid must still show the byte"
+    End If
+    If ws.Shapes(MINI_PREFIX & "0").fill.ForeColor.RGB <> CLR_SURFACE Then
+        fails = fails + 1: Debug.Print "  FAIL  2: an occupied frame is neutral until accessed"
+    End If
 
-    ' 3) BIN view
+    ' 3) The summary remains the same across legacy number formats.
     viewFmt = FMT_BIN
     RefreshMemoryPanel
-    t = ws.Shapes(MINI_PREFIX & "0").TextFrame2.TextRange.text
-    If InStr(t, "00011010 11111111") = 0 Then fails = fails + 1: Debug.Print "  FAIL  3: mini_0 must show BIN bytes, got: " & Replace(t, vbLf, "/")
+    If ws.Shapes(MINI_PREFIX & "0").TextFrame2.TextRange.text <> t Then
+        fails = fails + 1: Debug.Print "  FAIL  3: legacy format must not change frame ownership text"
+    End If
     viewFmt = FMT_HEX
 
     ' 4) Frame 0 free again
@@ -1272,8 +1308,10 @@ Public Sub Test_MiniMemory()
     RAM(0) = oldB0: RAM(1) = oldB1: RAM(2) = oldB2
     viewFmt = oldFmt
     ReplacePolicy = oldPolicy
+    Clock = oldClock
     BuildMemoryPanel
     RefreshMemoryPanel
+    SetSimulatorByteFormat oldSimulatorFormat
 
     Debug.Print IIf(fails = 0, "Test_MiniMemory: ALL OK", "Test_MiniMemory: " & fails & " FAIL(S)")
 End Sub
@@ -1284,80 +1322,55 @@ End Sub
 ' sheet module. Safe to run twice. Needs Trust access to the VBA project
 ' object model. Uses the sheet CodeName, not a fixed SheetN name.
 Public Sub InstallMemoryHandlers()
-    Dim ws As Worksheet
-    Dim comp As Object
-    Dim cm As Object
-    Dim src As String
-    Dim added As Integer
-    On Error GoTo EH
-
-    Set ws = Nothing
-    On Error Resume Next
-    Set ws = ThisWorkbook.Worksheets(SH_MEM)
-    On Error GoTo EH
-    If ws Is Nothing Then
-        MsgBox "The Memory sheet (" & SH_MEM & ") was not found.", vbExclamation, "Byte Bakers"
-        Exit Sub
-    End If
-
-    Set comp = ThisWorkbook.VBProject.VBComponents(ws.CodeName)
-    Set cm = comp.CodeModule
-    src = ModuleSource(cm)
-    If Not HandlerPresent(src, "Worksheet_SelectionChange") Then
-        cm.AddFromString SelectionHandlerText()
-        added = added + 1
-    ElseIf InStr(1, src, "OnPageTableClick", vbTextCompare) = 0 Then
-        MsgBox "Worksheet_SelectionChange already exists on the Memory sheet but does not call OnPageTableClick. No second handler was added.", vbExclamation, "Byte Bakers"
-        Exit Sub
-    End If
-
-    src = ModuleSource(cm)
-    If Not HandlerPresent(src, "Worksheet_Change") Then
-        cm.AddFromString ChangeHandlerText()
-        added = added + 1
-    ElseIf InStr(1, src, "OnMemoryCellEdit", vbTextCompare) = 0 Then
-        MsgBox "Worksheet_Change already exists on the Memory sheet but does not call OnMemoryCellEdit. No second handler was added.", vbExclamation, "Byte Bakers"
-        Exit Sub
-    End If
-
-    If added = 0 Then
-        MsgBox "Memory handlers were already installed.", vbInformation, "Byte Bakers"
-    Else
-        MsgBox "Memory handlers installed (" & added & "). Save the workbook (Ctrl+S).", vbInformation, "Byte Bakers"
-    End If
+    Dim added As Long
+    On Error GoTo Failed
+    added = InstallMemoryEvents()
+    MsgBox added & " memory events added. Save the working copy.", vbInformation, "Byte Bakers"
     Exit Sub
-EH:
-    If Err.Number = 1004 Then
-        MsgBox "Excel blocked access to the VBA project." & vbCrLf & vbCrLf & _
-            "Turn on: File > Options > Trust Center > Trust Center Settings > Macro Settings > Trust access to the VBA project object model.", _
-            vbExclamation, "Byte Bakers"
-    Else
-        MsgBox "InstallMemoryHandlers: " & Err.description, vbCritical, "Byte Bakers"
-    End If
+
+Failed:
+    MsgBox "InstallMemoryHandlers: " & Err.Description, vbExclamation, "Byte Bakers"
 End Sub
 
-Private Function ModuleSource(ByVal cm As Object) As String
-    If cm.CountOfLines = 0 Then
-        ModuleSource = ""
-    Else
-        ModuleSource = cm.lines(1, cm.CountOfLines)
+Public Function InstallMemoryEvents() As Long
+    Dim project As Object, memoryCode As Object, simulatorCode As Object, bookCode As Object
+    Set project = ThisWorkbook.VBProject
+    Set memoryCode = project.VBComponents(ThisWorkbook.Worksheets(SH_MEM).CodeName).CodeModule
+    Set simulatorCode = project.VBComponents(ThisWorkbook.Worksheets(SH_SIM).CodeName).CodeModule
+    Set bookCode = project.VBComponents(ThisWorkbook.CodeName).CodeModule
+
+    InstallMemoryEvents = InstallMemoryEvents + EnsureMemoryEvent(memoryCode, "Worksheet_SelectionChange", _
+        "ByVal Target As Range", "OnPageTableClick Target")
+    InstallMemoryEvents = InstallMemoryEvents + EnsureMemoryEvent(memoryCode, "Worksheet_Change", _
+        "ByVal Target As Range", "OnMemoryCellEdit Target")
+    InstallMemoryEvents = InstallMemoryEvents + EnsureMemoryEvent(simulatorCode, "Worksheet_SelectionChange", _
+        "ByVal Target As Range", "OnSimulatorMemorySelection Target")
+    InstallMemoryEvents = InstallMemoryEvents + EnsureMemoryEvent(simulatorCode, "Worksheet_Change", _
+        "ByVal Target As Range", "OnSimulatorMemoryEdit Target")
+    InstallMemoryEvents = InstallMemoryEvents + EnsureMemoryEvent(bookCode, "Workbook_Open", _
+        "", "OpenSimulatorMemory")
+
+    OpenSimulatorMemory
+End Function
+
+Private Function EnsureMemoryEvent(ByVal cm As Object, ByVal eventName As String, _
+        ByVal parameters As String, ByVal callback As String) As Long
+    Dim first As Long, size As Long
+    On Error Resume Next
+    first = cm.ProcStartLine(eventName, 0)
+    On Error GoTo 0
+
+    If first > 0 Then
+        size = cm.ProcCountLines(eventName, 0)
+        If InStr(1, cm.Lines(first, size), callback, vbTextCompare) > 0 Then Exit Function
+        Err.Raise vbObjectError + 565, "InstallMemoryEvents", "Connect " & callback & _
+            " in the existing " & eventName & " procedure."
     End If
-End Function
 
-Private Function HandlerPresent(ByVal src As String, ByVal subName As String) As Boolean
-    HandlerPresent = (InStr(1, src, "Sub " & subName, vbTextCompare) > 0)
-End Function
-
-Private Function SelectionHandlerText() As String
-    SelectionHandlerText = "Private Sub Worksheet_SelectionChange(ByVal Target As Range)" & vbCrLf & _
-        "    OnPageTableClick Target" & vbCrLf & _
-        "End Sub" & vbCrLf
-End Function
-
-Private Function ChangeHandlerText() As String
-    ChangeHandlerText = "Private Sub Worksheet_Change(ByVal Target As Range)" & vbCrLf & _
-        "    OnMemoryCellEdit Target" & vbCrLf & _
-        "End Sub" & vbCrLf
+    cm.InsertLines cm.CountOfLines + 1, _
+        vbCrLf & "Private Sub " & eventName & "(" & parameters & ")" & vbCrLf & _
+        "    " & callback & vbCrLf & "End Sub"
+    EnsureMemoryEvent = 1
 End Function
 
 ' Checks the page-table style and the coral edited byte, then restores

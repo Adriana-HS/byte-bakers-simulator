@@ -111,8 +111,8 @@ Public Function Translate(ByVal vaddr As Integer, ByVal isWrite As Boolean) As I
     End If
     vpn = vaddr \ PAGE_SIZE
     offset = vaddr Mod PAGE_SIZE
-    ShowTranslation vpn, offset                      ' shows the live translation (K10)
     If Not PageTable(vpn).Present Then
+        ShowTranslation vpn, offset                  ' show the fault during service
         HandlePageFault vpn                          ' K5: loads the page
         If Not PageTable(vpn).Present Then
             Err.Raise vbObjectError + 532, "MMU", "La pagina " & vpn & " sigue ausente despues de HandlePageFault"
@@ -126,6 +126,7 @@ Public Function Translate(ByVal vaddr As Integer, ByVal isWrite As Boolean) As I
     End With
     RefreshPageTableRow vpn
     CPU.paddr = paddr
+    ShowTranslation vpn, offset                      ' publish the resolved PFN after service
     Translate = paddr
 End Function
 
@@ -139,6 +140,7 @@ End Function
 ' Page 15 (I/O, Pinned) is never a victim.
 Public Sub HandlePageFault(ByVal vpn As Integer)
     Dim pfn As Integer, victim As Integer
+    Dim wroteBack As Boolean
     If vpn < 0 Or vpn > NUM_VPAGES - 1 Then
         Err.Raise vbObjectError + 533, "MMU", "Pagina virtual fuera de rango (0-" & NUM_VPAGES - 1 & "): " & vpn
     End If
@@ -148,10 +150,12 @@ Public Sub HandlePageFault(ByVal vpn As Integer)
     UI_PageFaultFlash vpn                            ' red flash (K10)
 
     pfn = FindFreeFrame()
+    victim = -1
     If pfn = -1 Then
         victim = ChooseVictim()
         pfn = PageTable(victim).pfn
-        If PageTable(victim).Dirty Then SwapOut victim, pfn
+        wroteBack = PageTable(victim).Dirty
+        If wroteBack Then SwapOut victim, pfn
         With PageTable(victim)
             .Present = False
             .Dirty = False
@@ -175,6 +179,7 @@ Public Sub HandlePageFault(ByVal vpn As Integer)
         .LastUse = Clock                             ' for LRU
     End With
     FrameOwner(pfn) = vpn
+    RecordSimulatorPageFault vpn, pfn, victim, wroteBack
     RefreshPageTableRow vpn
 End Sub
 
@@ -214,7 +219,7 @@ End Function
 
 ' ---------- TESTS ----------
 ' Run with F5 (cursor inside the Sub) and watch the Immediate window (Ctrl+G)
-Public Sub Test_PageTable()
+Public Function Test_PageTable() As Long
     Dim i As Integer, fails As Integer, ws As Worksheet
 
     ' 1) Initial state in memory
@@ -252,9 +257,10 @@ Public Sub Test_PageTable()
     End If
 
     Debug.Print IIf(fails = 0, "Test_PageTable: ALL OK", "Test_PageTable: " & fails & " FAIL(S)")
-End Sub
+    Test_PageTable = fails
+End Function
 
-Public Sub Test_Translate()
+Public Function Test_Translate() As Long
     Dim fails As Integer, p As Integer, ws As Worksheet
     InitPageTable
     Set ws = ThisWorkbook.Worksheets(SH_MEM)
@@ -294,7 +300,8 @@ Public Sub Test_Translate()
 
     InitPageTable
     Debug.Print IIf(fails = 0, "Test_Translate: ALL OK", "Test_Translate: " & fails & " FAIL(S)")
-End Sub
+    Test_Translate = fails
+End Function
 
 ' Prepares a clean machine for the Page Fault tests:
 ' swap with one pattern per page (VMem(p*32) = 100+p), frames 0..6 at 0,
@@ -319,7 +326,7 @@ Private Sub LoadFirstPages(ByVal n As Integer)
     Next p
 End Sub
 
-Public Sub Test_PageFault()
+Public Function Test_PageFault() As Long
     Dim fails As Integer, p As Integer, ws As Worksheet
     Dim oldPolicy As Integer, oldClock As Long
     oldPolicy = ReplacePolicy: oldClock = Clock
@@ -394,4 +401,5 @@ Public Sub Test_PageFault()
     ReplacePolicy = oldPolicy
     Clock = oldClock
     Debug.Print IIf(fails = 0, "Test_PageFault: ALL OK", "Test_PageFault: " & fails & " FAIL(S)")
-End Sub
+    Test_PageFault = fails
+End Function

@@ -44,13 +44,13 @@ Public Sub Test_Program3()
         Next i
     End If
 
-    ' 3) Size: 13 instructions x 2 bytes = 26 bytes, all in page 0 (< 32 bytes)
+    ' 3) Size: 11 instructions x 2 bytes = 22 bytes, all in page 0 (< 32 bytes)
     If Not IsArray(code) Then
         fails = fails + 1
         Debug.Print "  FAIL  3: Assemble did not return an array"
     Else
         nBytes = UBound(code) - LBound(code) + 1
-        If nBytes <> 26 Then fails = fails + 1: Debug.Print "  FAIL  3: expected 26 bytes, got " & nBytes
+        If nBytes <> 11 * INSTR_SIZE Then fails = fails + 1: Debug.Print "  FAIL  3: expected 22 bytes, got " & nBytes
         For i = LBound(code) To UBound(code)
             If code(i) < 0 Or code(i) > BYTE_MAX Then fails = fails + 1: Debug.Print "  FAIL  3: byte " & i & " out of range: " & code(i)
         Next i

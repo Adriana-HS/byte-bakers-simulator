@@ -4,20 +4,26 @@ Attribute VB_Name = "modControlUnit"
 ' Owner: Adriana  |  Task: #8 (A8)
 '
 ' StepMicro = one micro-step (CLK pulse + control word + bus transfer).
-' RunProgram loops StepMicro until HLT or Pause (RunFlag=False).
+' RunProgram loops StepMicro until HLT, Pause, or an execution fault.
 ' Fetch F1-F6 via MMU/L1I (MemRead isInstr:=True). Execute covers
 ' every ISA opcode. Each step is logged on the Log sheet.
 ' =====================================================================
 Option Explicit
 
-Public MicroStep As Integer      ' 1..6 fetch, 7.. execute phase index+6
+Public MicroStep As Integer      ' Next micro-step: 1..6 fetch, 7.. execute.
 Public RunFlag As Boolean
-Public InstructionIndex As Long  ' 1-based index of current assembly instruction
+Public InstructionIndex As Long  ' Dynamic instruction count, including repeated execution.
 
 Private curOp As Integer
 Private curReg As Integer
 Private curOperand As Integer
+Private instructionAddress As Integer
+Private faultText As String
 Private logRow As Long
+Private stepDesc As String
+Private displayStep As Boolean
+Private lastMicroStep As Integer
+Private lastPhase As String
 Private lastDesc As String
 Private lastFaults As Long
 Private lastL1IH As Long
@@ -35,23 +41,46 @@ Private Const LOG_BLANK_TO As Long = 24
 ' =====================================================================
 
 Public Sub StepMicro()
+    ExecuteMicroStep True
+End Sub
+
+' Catalog regressions use the same micro-operations without per-step UI work.
+Public Sub StepMicroForRegression()
+    ExecuteMicroStep False
+End Sub
+
+Private Sub ExecuteMicroStep(ByVal showStep As Boolean)
+    Dim executedStep As Integer
     If CPU.Halted Then
         RunFlag = False
         Exit Sub
     End If
     If MicroStep < 1 Then MicroStep = 1
 
+    On Error GoTo EH
+    executedStep = MicroStep
+    displayStep = showStep
+    stepDesc = ""
     Clock = Clock + 1
     Bus.Clk = True
     ReleaseBuses
 
-    On Error GoTo EH
     If MicroStep <= 6 Then
-        If MicroStep = 1 Then InstructionIndex = InstructionIndex + 1
+        If MicroStep = 1 Then
+            instructionAddress = CPU.PC
+            InstructionIndex = InstructionIndex + 1
+        End If
         DoFetch MicroStep
         MicroStep = MicroStep + 1
         If MicroStep = 7 Then
             Decode CPU.IR, curOp, curReg, curOperand
+            If Not IsValidOpcode(curOp) Then
+                PublishStep executedStep
+                SetPC instructionAddress
+                StopOnFault "Invalid opcode 0x" & Right$("0" & Hex$(curOp), 2) _
+                    & " at 0x" & Right$("00" & Hex$(instructionAddress), 3), executedStep
+                Exit Sub
+            End If
         End If
     Else
         If DoExecute(MicroStep - 6) Then
@@ -61,21 +90,38 @@ Public Sub StepMicro()
         End If
     End If
 
-    On Error Resume Next
-    RefreshAll
-    On Error GoTo 0
+    PublishStep executedStep
+    If displayStep Then
+        On Error Resume Next
+        RefreshAll
+        If (Bus.Ctrl And (SIG_MEM_R Or SIG_MEM_W)) <> 0 Then AnimateSimulatorMemoryAccess
+        On Error GoTo 0
+    End If
     Bus.Clk = False
     Exit Sub
 EH:
-    Bus.Clk = False
-    RunFlag = False
     Debug.Print "StepMicro ERROR: " & Err.Number & " " & Err.Description
-    On Error Resume Next
-    RefreshAll
+    StopOnFault Err.Description, executedStep
+End Sub
+
+Private Sub StopOnFault(ByVal description As String, ByVal executedStep As Integer)
+    CPU.Halted = True
+    RunFlag = False
+    Bus.Clk = False
+    faultText = description
+    lastMicroStep = executedStep
+    lastPhase = PhaseForStep(executedStep, 0)
+    lastDesc = description
+    ReleaseBuses
+    If displayStep Then
+        On Error Resume Next
+        LogStep 0, description
+        RefreshAll
+    End If
 End Sub
 
 Public Sub RunProgram()
-    RunFlag = True
+    RunFlag = Not CPU.Halted
     Do While RunFlag And Not CPU.Halted
         StepMicro
         UI_Wait
@@ -89,6 +135,11 @@ Public Sub ResetControlUnit()
     curOp = 0
     curReg = 0
     curOperand = 0
+    instructionAddress = 0
+    faultText = ""
+    stepDesc = ""
+    lastMicroStep = 0
+    lastPhase = ""
     lastDesc = ""
     logRow = 1
     InstructionIndex = 0
@@ -98,40 +149,81 @@ End Sub
 ' =====================================================================
 ' Emit - validate control word, publish on Bus, log + soft CW paint
 ' =====================================================================
+Public Function CurrentSourceText() As String
+    If InstructionIndex > 0 Then CurrentSourceText = LoadedSourceText(instructionAddress)
+End Function
+
 Public Function CurrentMicroText() As String
-    Dim n As Integer
-    If MicroStep >= 1 And MicroStep <= 6 Then
-        n = MicroStep
-        Select Case n
-            Case 1, 4: CurrentMicroText = "F" & n & "  PC -> MAR"
-            Case 2, 5: CurrentMicroText = "F" & n & "  M[MAR] -> MDR"
-            Case 3: CurrentMicroText = "F3  MDR -> IR, PC+1"
-            Case 6: CurrentMicroText = "F6  MDR -> IR, PC+1"
-        End Select
-    ElseIf MicroStep = 7 Then
-        If Len(lastDesc) > 0 Then
-            CurrentMicroText = "DEC  " & lastDesc
-        Else
-            CurrentMicroText = "DECODE"
-        End If
-    ElseIf MicroStep > 7 Then
-        CurrentMicroText = "E" & (MicroStep - 7) & "  " & lastDesc
+    If Len(faultText) > 0 Then
+        CurrentMicroText = "FAULT - " & faultText
+    ElseIf lastMicroStep > 0 Then
+        CurrentMicroText = MicroTag() & "  " & lastDesc
     Else
         CurrentMicroText = "idle"
     End If
 End Function
 
+Public Function CurrentPhaseText() As String
+    If Len(lastPhase) = 0 Then
+        CurrentPhaseText = "IDLE"
+    Else
+        CurrentPhaseText = lastPhase
+    End If
+End Function
+
+Public Function CompletedMicroStep() As Integer
+    CompletedMicroStep = lastMicroStep
+End Function
+
+Public Function CurrentTransferText() As String
+    CurrentTransferText = lastDesc
+End Function
+
+Public Function MicroPhaseColor(ByVal phase As String) As Long
+    Select Case phase
+        Case "FETCH": MicroPhaseColor = CLR_ACTIVE
+        Case "DECODE", "WRITEBACK": MicroPhaseColor = CLR_LOAD
+        Case "EXECUTE": MicroPhaseColor = CLR_HIT
+        Case "STORE": MicroPhaseColor = CLR_SOFT
+        Case Else: MicroPhaseColor = CLR_HIGHZ
+    End Select
+End Function
+
+Private Sub PublishStep(ByVal executedStep As Integer)
+    lastMicroStep = executedStep
+    lastPhase = PhaseForStep(executedStep, Bus.Ctrl)
+    lastDesc = stepDesc
+    If displayStep Then LogStep Bus.Ctrl, lastDesc
+End Sub
+
+Private Function PhaseForStep(ByVal stepNumber As Integer, ByVal cw As Long) As String
+    Select Case stepNumber
+        Case 0: PhaseForStep = "IDLE"
+        Case 1 To 5: PhaseForStep = "FETCH"
+        Case 6: PhaseForStep = "DECODE"  ' The final fetch also completes decode.
+        Case Else
+            If (cw And SIG_MEM_W) <> 0 Then
+                PhaseForStep = "STORE"
+            ElseIf (cw And (SIG_LD_AX Or SIG_LD_BX Or SIG_LD_CX Or SIG_LD_DX)) <> 0 Then
+                PhaseForStep = "WRITEBACK"
+            Else
+                PhaseForStep = "EXECUTE"
+            End If
+    End Select
+End Function
+
 Private Sub Emit(ByVal cw As Long, ByVal description As String)
-    Dim msg As String
+    Dim msg As String, useMemoryMap As Boolean
     msg = ValidateControlWord(cw)
     If Len(msg) > 0 Then
         Err.Raise vbObjectError + 520, "modControlUnit", msg
     End If
     Bus.Ctrl = cw
     Bus.Clk = True
-    lastDesc = description
-    LogStep cw, description
-    AnimateControlWord cw, description, description
+    stepDesc = description
+    If Not displayStep Then Exit Sub
+    If (cw And (SIG_MEM_R Or SIG_MEM_W)) <> 0 Then useMemoryMap = HasSimulatorMemoryMap()
+    If Not useMemoryMap Then AnimateControlWord cw, description, description
     On Error Resume Next
     UI_SetText "lbl_Transfer", description
     On Error GoTo 0
@@ -222,10 +314,10 @@ Private Function DoExecute(ByVal t As Integer) As Boolean
                     DriveDataBus RegName(curReg), GetReg(curReg), True
                     SetMDR GetReg(curReg)
                 Case 3
-                    Emit SIG_EN_MDR Or SIG_MEM_W, "MDR -> M[MAR]"
-                    DriveExtAddrBus CPU.PADDR
+                    Emit SIG_EN_MDR Or SIG_MEM_W, "MDR -> M[0x" & Right$("00" & Hex$(CPU.MAR), 3) & "]"
                     DriveDataBus "MDR", CPU.MDR, False
                     MemWrite CPU.MAR, CPU.MDR
+                    DriveExtAddrBus CPU.PADDR
                     DoExecute = True
             End Select
 
@@ -318,6 +410,7 @@ Private Function DoExecute(ByVal t As Integer) As Boolean
         Case OP_IN
             r = IoRead(curReg)
             SetReg curReg, r
+            stepDesc = "KBD -> " & RegName(curReg)
             DoExecute = True
 
         Case OP_OUT
@@ -327,8 +420,7 @@ Private Function DoExecute(ByVal t As Integer) As Boolean
             DoExecute = True
 
         Case Else
-            Emit 0, "??? opcode " & curOp
-            DoExecute = True
+            Err.Raise vbObjectError + 521, "modControlUnit", "No execution path for opcode 0x" & Hex$(curOp)
     End Select
 End Function
 
@@ -467,18 +559,6 @@ Private Sub LogBox(ByVal rng As Range)
     End With
 End Sub
 
-Private Function PhaseName() As String
-    If MicroStep >= 1 And MicroStep <= 6 Then
-        PhaseName = "FETCH"
-    ElseIf MicroStep = 7 Then
-        PhaseName = "DECODE"
-    ElseIf MicroStep > 7 Then
-        PhaseName = "EXECUTE"
-    Else
-        PhaseName = "IDLE"
-    End If
-End Function
-
 Private Function FlagText() As String
     FlagText = "Z" & IIf(CPU.ZF, "1", "0") & " C" & IIf(CPU.CF, "1", "0") & " S" & IIf(CPU.SF, "1", "0")
 End Function
@@ -492,7 +572,7 @@ Private Function BusShown(ByVal v As Integer) As String
 End Function
 
 Private Function StepStatus() As String
-    If Stats.PageFaults > lastFaults Then
+    If Len(faultText) > 0 Or Stats.PageFaults > lastFaults Then
         StepStatus = "FAULT"
     ElseIf CPU.Halted Then
         StepStatus = "HALT"
@@ -526,7 +606,7 @@ Private Sub LogStep(ByVal cw As Long, ByVal description As String)
     On Error GoTo 0
     If logRow < LOG_FIRST Then logRow = LOG_FIRST
     If logRow > LOG_BLANK_TO Then PaintBlankLogRow ws, logRow
-    phase = PhaseName()
+    phase = CurrentPhaseText()
     status = StepStatus()
     ws.Range("A1").Value = "STEP " & Clock & "    " & phase & "    " & CurrentMicroText() & "    " & status
 
@@ -602,30 +682,22 @@ Private Sub LogStep(ByVal cw As Long, ByVal description As String)
 End Sub
 
 Private Function MicroTag() As String
-    If MicroStep >= 1 And MicroStep <= 6 Then
-        MicroTag = "F" & MicroStep
-    ElseIf MicroStep = 7 Then
-        MicroTag = "DEC"
-    ElseIf MicroStep > 7 Then
-        MicroTag = "E" & (MicroStep - 7)
+    If lastMicroStep >= 1 And lastMicroStep <= 6 Then
+        MicroTag = "F" & lastMicroStep
+    ElseIf lastMicroStep > 6 Then
+        MicroTag = "E" & (lastMicroStep - 6)
     Else
         MicroTag = "-"
     End If
 End Function
 
 Private Sub PaintPhaseCell(ByVal cell As Range, ByVal phase As String)
+    Dim fill As Long
+    fill = MicroPhaseColor(phase)
     cell.Font.Bold = True
     cell.HorizontalAlignment = xlCenter
-    If phase = "FETCH" Then
-        cell.Interior.Color = CLR_ACTIVE
-        cell.Font.Color = CLR_TEXT
-    ElseIf phase = "DECODE" Then
-        cell.Interior.Color = CLR_LOAD
-        cell.Font.Color = CLR_BG
-    ElseIf phase = "EXECUTE" Then
-        cell.Interior.Color = CLR_HIT
-        cell.Font.Color = CLR_TEXT
-    End If
+    cell.Interior.Color = fill
+    cell.Font.Color = UI_InkFor(fill)
 End Sub
 
 Private Sub PaintStatusCell(ByVal cell As Range, ByVal status As String)
@@ -673,8 +745,10 @@ Public Function Test_ControlUnit() As Long
     Dim i As Integer
     Dim prevScreen As Boolean
     Dim prevEvents As Boolean
+    Dim prevDelay As Long
     prevScreen = Application.ScreenUpdating
     prevEvents = Application.EnableEvents
+    prevDelay = AnimDelay
     Application.ScreenUpdating = False
     Application.EnableEvents = False
     AnimDelay = 0
@@ -752,6 +826,7 @@ Public Function Test_ControlUnit() As Long
     fails = fails + CuCheck("log title shows HALT", InStr(CStr(ThisWorkbook.Worksheets(SH_LOG).Range("A1").Value), "HALT") > 0)
     fails = fails + CuCheck("log header is CLK", CStr(ThisWorkbook.Worksheets(SH_LOG).Range("A3").Value) = "CLK")
     fails = fails + CuCheck("log row is boxed", ThisWorkbook.Worksheets(SH_LOG).Range("A4").Borders(xlEdgeLeft).LineStyle = xlContinuous)
+    fails = fails + TestExecutionFaults()
 
     GoTo Done
 Clean:
@@ -760,8 +835,142 @@ Clean:
 Done:
     Application.ScreenUpdating = prevScreen
     Application.EnableEvents = prevEvents
+    AnimDelay = prevDelay
     Debug.Print IIf(fails = 0, "Test_ControlUnit: ALL OK", "Test_ControlUnit: " & fails & " FAIL(S)")
     Test_ControlUnit = fails
+End Function
+
+Private Function TestExecutionFaults() As Long
+    Dim fails As Long
+    Dim banner As Shape
+    Set banner = ThisWorkbook.Worksheets(SH_SIM).Shapes("lbl_Clock")
+
+    BtnReset
+    ' 0x17 is reserved. AX would change if decode skipped it.
+    PokeInstr &H24, &HB800&
+    PokeInstr &H26, Encode(OP_MOV_RI, R_AX, 42)
+    PokeInstr &H28, Encode(OP_HLT, 0, 0)
+    SetPC &H24
+    BtnRun
+    fails = fails + CuCheck("invalid opcode halts at decode", CPU.Halted And Not RunFlag _
+        And Not Bus.Clk And CPU.PC = &H24 And GetReg(R_AX) = 0)
+    fails = fails + CuCheck("banner identifies bad opcode and address", _
+        InStr(1, banner.TextFrame2.TextRange.Text, "Invalid opcode 0x17 at 0x024") > 0)
+    BtnRun
+    fails = fails + CuCheck("Run stays stopped until Reset", Not RunFlag And Clock = 6)
+
+    BtnReset
+    StepMicro
+    ' Inject an invalid MAR before F2, bypassing the normal 9-bit setter.
+    CPU.MAR = VADDR_MAX + 1
+    BtnRun
+    fails = fails + CuCheck("out-of-range read stops Run", CPU.Halted And Not RunFlag And Not Bus.Clk)
+    fails = fails + CuCheck("banner keeps the rejected virtual address", _
+        InStr(1, banner.TextFrame2.TextRange.Text, "fuera de rango (0-511): 512") > 0)
+
+    BtnReset
+    fails = fails + CuCheck("Reset clears the execution fault", Not CPU.Halted _
+        And InStr(1, banner.TextFrame2.TextRange.Text, "FAULT - ") = 0)
+    PokeInstr 0, Encode(OP_MOV_RI, R_AX, 7)
+    PokeInstr 2, Encode(OP_HLT, 0, 0)
+    BtnRun
+    fails = fails + CuCheck("valid program runs after Reset", CPU.Halted And GetReg(R_AX) = 7)
+    TestExecutionFaults = fails
+End Function
+
+' Run on a disposable workbook because this changes the CPU, Log and memory.
+Public Function Test_WritebackPhases() As Long
+    Dim fails As Long
+    Dim tick As Long
+    Dim clockOk As Boolean
+    Dim prevDelay As Long
+    Dim prevEvents As Boolean
+    Dim prevScreen As Boolean
+    Dim ws As Worksheet
+    Dim trace As Worksheet
+    Dim cmpRow As Long
+    Dim jumpRow As Long
+
+    prevDelay = AnimDelay
+    prevEvents = Application.EnableEvents
+    prevScreen = Application.ScreenUpdating
+    On Error GoTo Failed
+    AnimDelay = 0
+    Application.EnableEvents = False
+    Application.ScreenUpdating = False
+    BtnReset
+    Set ws = ThisWorkbook.Worksheets(SH_SIM)
+    Set trace = ThisWorkbook.Worksheets(SH_LOG)
+
+    SetReg R_AX, 7
+    SetReg R_BX, 3
+    PokeInstr 0, Encode(OP_ADD_RR, R_AX, R_BX)
+    PokeInstr 2, Encode(OP_STORE, R_AX, &H80)
+    PokeInstr 4, Encode(OP_CMP_RI, R_AX, 10)
+    PokeInstr 6, Encode(OP_JZ, 0, 10)
+    PokeInstr 8, Encode(OP_MOV_RI, R_DX, 99)
+    PokeInstr 10, Encode(OP_HLT, 0, 0)
+    clockOk = True
+    For tick = 1 To 18
+        BtnStep
+        clockOk = clockOk And Clock = tick And Not Bus.Clk
+        Select Case tick
+            Case 6
+                fails = fails + CuCheck("decode remains visible on the sixth clock", _
+                    CurrentPhaseText() = "DECODE" And trace.Cells(logRow - 1, 3).Value = "F6")
+            Case 9
+                fails = fails + CuCheck("ADD writeback agrees in the banner, chip and Log", _
+                    PhaseDisplayed(ws, trace, "WRITEBACK", "ALU -> AX", SIG_EN_ALU Or SIG_LD_AX Or SIG_LD_FLAGS))
+                fails = fails + CuCheck("ADD commits AX = 10 with Ld_AX lit and E3 still active", _
+                    GetReg(R_AX) = 10 And trace.Cells(logRow - 1, 12).Value = 10 _
+                    And ws.Shapes(PFX_SIG & "Ld_AX").Fill.ForeColor.RGB = CLR_LOAD _
+                    And ws.Shapes("tl_E3").Fill.ForeColor.RGB = CLR_ACTIVE)
+            Case 18
+                fails = fails + CuCheck("STORE agrees in the banner, chip and Log", _
+                    PhaseDisplayed(ws, trace, "STORE", "MDR -> M[0x080]", SIG_EN_MDR Or SIG_MEM_W))
+                fails = fails + CuCheck("STORE writes 10, drives the translated external address and lights Mem_W", _
+                    RAM(&H20) = 10 And PageTable(4).Dirty And CPU.PADDR = &H20 And Bus.ExtAddr = &H20 _
+                    And trace.Cells(logRow - 1, 7).Value = &H80 And trace.Cells(logRow - 1, 20).Value = "020h" _
+                    And ws.Shapes(PFX_SIG & "Mem_W").Fill.ForeColor.RGB = CLR_ACTIVE)
+        End Select
+    Next tick
+    fails = fails + CuCheck("Step issues one pulse per clock and leaves CLK low", clockOk)
+
+    RunFlag = True
+    BtnPause
+    fails = fails + CuCheck("Pause stops Run and preserves the completed step", _
+        Not RunFlag And Not CPU.Halted And Clock = 18 And CurrentPhaseText() = "STORE")
+    BtnRun
+    cmpRow = LOG_FIRST + 26
+    jumpRow = LOG_FIRST + 33
+    fails = fails + CuCheck("CMP changes flags without register writeback", _
+        trace.Cells(cmpRow, 2).Value = "EXECUTE" And trace.Cells(cmpRow, 24).Value = CW_ToString(SIG_EN_ALU Or SIG_LD_FLAGS) _
+        And trace.Cells(cmpRow, 16).Value = 1 And trace.Cells(cmpRow, 17).Value = 0 And trace.Cells(cmpRow, 18).Value = 0)
+    fails = fails + CuCheck("JZ takes the branch without writeback and Run finishes in 41 clocks", _
+        trace.Cells(jumpRow, 2).Value = "EXECUTE" And trace.Cells(jumpRow, 6).Value = 10 _
+        And GetReg(R_AX) = 10 And GetReg(R_DX) = 0 And CPU.Halted And Not RunFlag And Clock = 41)
+    GoTo Done
+Failed:
+    fails = fails + CuCheck("writeback regression completes (" & Err.Description & ")", False)
+Done:
+    Application.EnableEvents = prevEvents
+    Application.ScreenUpdating = prevScreen
+    AnimDelay = prevDelay
+    Debug.Print IIf(fails = 0, "Test_WritebackPhases: ALL OK", "Test_WritebackPhases: " & fails & " FAIL(S)")
+    Test_WritebackPhases = fails
+End Function
+
+Private Function PhaseDisplayed(ByVal ws As Worksheet, ByVal trace As Worksheet, _
+        ByVal phase As String, ByVal destination As String, ByVal word As Long) As Boolean
+    Dim banner As String
+    Dim lastRow As Long
+    banner = ws.Shapes("lbl_Clock").TextFrame2.TextRange.Text
+    lastRow = logRow - 1
+    PhaseDisplayed = InStr(banner, phase & "   E3  " & destination) > 0 _
+        And ws.Shapes("phs_Now").TextFrame2.TextRange.Text = phase _
+        And ws.Shapes("lbl_Transfer").TextFrame2.TextRange.Text = destination _
+        And trace.Cells(lastRow, 2).Value = phase And trace.Cells(lastRow, 5).Value = destination _
+        And trace.Cells(lastRow, 24).Value = CW_ToString(word) And Bus.Ctrl = word
 End Function
 
 ' Write a 16-bit instruction into VMem at virtual byte address.

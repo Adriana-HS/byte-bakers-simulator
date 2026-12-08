@@ -116,6 +116,7 @@ Public Sub ResetMachine()
     ResetPageTableState
     ResetCacheState
     ResetBusState
+    ResetSimulatorMemoryView
     Stats = emptyStats
     Clock = 0
 End Sub

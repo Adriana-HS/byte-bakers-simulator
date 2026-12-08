@@ -43,7 +43,9 @@ Private Const SPEED_INSTANT As Long = 0
 Public Sub BuildDashboard()
     Dim ws As Worksheet
     Dim win As Window
+    Dim previousScreen As Boolean
 
+    previousScreen = Application.ScreenUpdating
     On Error GoTo EH
     Set ws = EnsureSimSheet()
     Application.ScreenUpdating = False
@@ -73,14 +75,18 @@ Public Sub BuildDashboard()
     BuildSpeedSlider ws
     BuildSpeedPresets ws
     BuildLegend ws
+    BuildSimulatorMap ws
 
     RefreshAll
-    Application.ScreenUpdating = True
+    ws.Activate
+    ThisWorkbook.Worksheets(SH_MEM).Visible = xlSheetVeryHidden
+    FreezeSimulatorHeader
     FitToScreen
+    Application.ScreenUpdating = previousScreen
     Debug.Print "BuildDashboard: OK"
     Exit Sub
 EH:
-    Application.ScreenUpdating = True
+    Application.ScreenUpdating = previousScreen
     Debug.Print "BuildDashboard: ERROR " & Err.Number & " " & Err.Description
 End Sub
 
@@ -334,40 +340,18 @@ End Function
 ' Fit to screen / presentation mode
 ' =====================================================================
 
-' Zoom so every dashboard shape is visible in the current window.
+' Fit the width; the byte grids and processor remain vertically scrollable.
 Public Sub FitToScreen()
-    Dim ws As Worksheet
+    Dim ws As Worksheet, zoomPercent As Long
     On Error GoTo Done
     Set ws = ThisWorkbook.Worksheets(SH_SIM)
     If Not ActiveSheet Is ws Then Exit Sub
-    ws.Range(ws.Cells(1, 1), LastLayoutCell(ws)).Select
-    ActiveWindow.Zoom = True
-    ws.Cells(1, 1).Select
-    ActiveWindow.ScrollRow = 1
-    ActiveWindow.ScrollColumn = 1
+    zoomPercent = Int((ActiveWindow.Width - 32) * 100 / (COL_R + FRAME_W))
+    If zoomPercent < 55 Then zoomPercent = 55
+    If zoomPercent > 100 Then zoomPercent = 100
+    ActiveWindow.Zoom = zoomPercent
 Done:
 End Sub
-
-' First cell past the right and bottom edge of every shape.
-Private Function LastLayoutCell(ByVal ws As Worksheet) As Range
-    Dim s As Shape
-    Dim maxR As Single, maxB As Single
-    Dim r As Long, c As Long
-
-    For Each s In ws.Shapes
-        If s.Left + s.Width > maxR Then maxR = s.Left + s.Width
-        If s.Top + s.Height > maxB Then maxB = s.Top + s.Height
-    Next s
-    c = 1
-    Do While ws.Cells(1, c).Left + ws.Cells(1, c).Width < maxR + 8 And c < 200
-        c = c + 1
-    Loop
-    r = 1
-    Do While ws.Cells(r, 1).Top + ws.Cells(r, 1).Height < maxB + 8 And r < 500
-        r = r + 1
-    Loop
-    Set LastLayoutCell = ws.Cells(r, c)
-End Function
 
 Private Function PresentCaption() As String
     PresentCaption = IIf(Application.DisplayFullScreen, "EXIT FULL", "PRESENT")
@@ -411,8 +395,11 @@ End Sub
 ' One fetch on the real CPU panel: PC -> MAR, memory -> MDR, MDR -> IR.
 Public Sub BtnDemo()
     If RunFlag Then BlockWhileRunning "btn_Demo": Exit Sub
+    ClearBusLineColors
     UI_AnimateTransfer "reg_PC", "reg_MAR", "wire_INT_ADDR", "PC"
+    ClearBusLineColors
     UI_AnimateTransfer "buf_MEM", "reg_MDR", "wire_DATA", "M[MAR]"
+    ClearBusLineColors
     UI_AnimateTransfer "reg_MDR", "reg_IR", "wire_INT_DATA", "MDR"
     UI_Wait 600
     UI_ClearTransfer
@@ -484,13 +471,14 @@ Public Sub RefreshAll()
     RefreshStats             ' K9
     RefreshKeyboard          ' M5
     RefreshLCD               ' M6
+    RefreshSimulatorMap
     On Error GoTo 0
     UI_SetText "lbl_Clock", StatusText()
 End Sub
 
 Private Function StatusText() As String
     Dim detail As String
-    Dim linePfx As String
+    Dim sourceText As String
     On Error Resume Next
     detail = CurrentMicroText()
     If Err.Number <> 0 Or Len(detail) = 0 Then
@@ -498,24 +486,13 @@ Private Function StatusText() As String
         detail = "idle"
     End If
     On Error GoTo 0
-    If InstructionIndex > 0 Then
-        linePfx = "[Line " & InstructionIndex & "] "
-    Else
-        linePfx = ""
-    End If
-    StatusText = linePfx & PhaseWord() & "   " & detail & "    CLK " & Clock
+    StatusText = PhaseWord() & "   " & detail & "    CLK " & Clock
+    sourceText = CurrentSourceText()
+    If Len(sourceText) > 0 Then StatusText = sourceText & "    |    " & StatusText
 End Function
 
 Private Function PhaseWord() As String
-    If MicroStep >= 1 And MicroStep <= 6 Then
-        PhaseWord = "FETCH"
-    ElseIf MicroStep = 7 Then
-        PhaseWord = "DECODE"
-    ElseIf MicroStep > 7 Then
-        PhaseWord = "EXECUTE"
-    Else
-        PhaseWord = "IDLE"
-    End If
+    PhaseWord = CurrentPhaseText()
 End Function
 
 ' =====================================================================
@@ -582,8 +559,9 @@ Public Function Test_Dashboard() As Long
     fails = fails + DashCheck("dashboard labels overlap nothing", NoOverlaps(ws))
     fails = fails + DashCheck("panels stay inside their frames", PanelsInsideFrames(ws))
     FitToScreen
-    fails = fails + DashCheck("whole layout visible (fitted zoom)", _
-        Not Intersect(ActiveWindow.VisibleRange, LastLayoutCell(ws).Offset(-1, -1)) Is Nothing)
+    fails = fails + DashCheck("cycle and controls stay above the frozen header boundary", _
+        ActiveWindow.FreezePanes And ws.Shapes("tl_E3").Top < ws.Rows(ActiveWindow.SplitRow + 1).Top _
+        And ws.Shapes("btn_Step").Top < ws.Rows(ActiveWindow.SplitRow + 1).Top)
 
     RefreshAll
     On Error GoTo 0
