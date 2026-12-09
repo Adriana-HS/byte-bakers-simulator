@@ -253,7 +253,7 @@ flowchart TD
 
 ![Excel capture of the virtual memory grid and swap status](docs/img/manual-virtual-memory.png)
 
-*This capture shows the separate FIFO/LRU comparison. P7 occupies F0, and the selected virtual byte `0E5h` contains `05h`.*
+*This capture shows the separate FIFO/LRU comparison. P7 occupies frame F0, so virtual address `0E5h` translates to physical address `05h`.*
 
 ## 10. L1I / L1D / L2 cache hierarchy
 
