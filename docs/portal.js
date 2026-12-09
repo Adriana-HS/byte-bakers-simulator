@@ -14,11 +14,13 @@ const strings = {
   download: ["Descargar simulador XLSM", "Download the XLSM simulator"],
   browse: ["Ver las cápsulas ↓", "Browse the videos ↓"],
   library: ["Biblioteca de cápsulas", "Video library"],
+  captionHelp: ["Para cambiar los subtítulos, abrí la configuración del reproductor y elegí Español o Inglés entre las pistas disponibles.", "To switch captions, open the player's settings and choose Spanish or English from the available tracks."],
   repo: ["Repositorio", "Repository"],
   board: ["Tablero Kanban", "Kanban board"],
   manual: ["Manual del simulador", "Simulator manual"],
   slides: ["Diapositivas de la defensa", "Defense slides"],
   slidesPending: ["Diapositivas de la defensa · pendientes", "Defense slides · pending"],
+  bellCode: ["Experimento de Bell · código Qiskit", "Bell experiment · Qiskit source"],
   adriana: ["Diseño de la CPU, ISA y buses. Integra el libro y documenta el recorrido de las instrucciones.", "Designs the CPU, ISA, and buses. Integrates the workbook and documents the instruction flow."],
   karen: ["Diseño de memoria, caché y MMU. Implementa las pruebas de paginación y el experimento de Bell.", "Designs memory, cache, and the MMU. Implements paging tests and the Bell experiment."],
   misael: ["Interfaz, animación y periféricos. Implementa el editor de programas y la integración visual del simulador.", "Designs the interface, animation, and peripherals. Implements the program editor and integrates the simulator views."],
@@ -39,12 +41,12 @@ const authors = {
 
 const lessons = [
   {author: "adriana", title: ["CPU y registros", "CPU and registers"], videos: [
-    ["9U0e3LGO2CY", "Cómo ejecuta una suma una CPU de 8 bits", "How an 8-bit CPU executes an addition"],
-    ["eByy4IqSfqk", "De FFh a 00h en Excel, micropaso por micropaso", "From FFh to 00h in Excel, one microstep at a time"]
+    ["9U0e3LGO2CY", "Cómo suma una CPU de 8 bits", "How an 8-bit CPU adds"],
+    ["eByy4IqSfqk", "De FFh a 00h en Excel paso a paso", "From FFh to 00h in Excel step by step"]
   ]},
   {author: "adriana", title: ["Buses y palabra de control", "Buses and the control word"], videos: [
-    ["gADGcPC4N_4", "Buses, alta impedancia y micro-palabra", "Buses, high impedance, and the control word"],
-    ["yJSEoxbO2g8", "STORE y LOAD por los buses de Byte Bakers", "Tracing STORE and LOAD on the Byte Bakers buses"]
+    ["gADGcPC4N_4", "Buses, alta impedancia y micro-palabra en una CPU de 8 bits", "Buses, high impedance, and the control word in an 8-bit CPU"],
+    ["yJSEoxbO2g8", "Siguiendo STORE y LOAD por los buses de Byte Bakers", "Tracing STORE and LOAD on the Byte Bakers buses"]
   ]},
   {author: "karen", title: ["Jerarquía de caché", "Cache hierarchy"], videos: [
     ["6MhTTbnMLec", "Caché y localidad: L1I, L1D y L2", "Cache and locality: L1I, L1D, and L2"],
@@ -118,6 +120,7 @@ function buildVideo([id, es, en], lesson, part) {
   poster.addEventListener("click", () => {
     const frame = bind(node("iframe", "player"), title, "title");
     frame.title = title[language === "es" ? 0 : 1];
+    frame.setAttribute("aria-describedby", "caption-help");
     frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
     frame.allowFullscreen = true;
     const params = new URLSearchParams({autoplay: "1", cc_load_policy: "1", cc_lang_pref: language, hl: language});
