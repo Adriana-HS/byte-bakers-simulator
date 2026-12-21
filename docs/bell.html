@@ -24,12 +24,14 @@
 <a href="#intro2">Resultado</a>
 <a href="#intro3">Del host clásico al hardware cuántico</a>
 <a href="#videos">Mirar y comprobar</a>
-<a href="#defense">5 · Defensa de laboratorio · G5 e I5</a></nav>
+<a href="#defense">5 · Defensa de laboratorio · G5 e I5</a><a href="#study">Guías de estudio</a></nav>
+<a class="back" href="lab.html">Probar el laboratorio →</a>
 <a class="back" href="index.html#cuantica">← Volver al portal</a>
 <a class="back" href="index.html#pair-8">V15 + V16 →</a></aside>
-<article><h1>De un qubit al par de Bell con Qiskit</h1>
+<article><a href="lab.html">Probar el laboratorio →</a><h1>De un qubit al par de Bell con Qiskit</h1>
 <p><a href="bell-en.html">English</a></p>
 <p>Este experimento prepara el estado entrelazado |Φ⁺⟩ y mide ambos qubits 1024 veces en <strong>AerSimulator</strong>. Python ejecuta la demo en la CPU del equipo, por separado del simulador clásico de Excel.</p>
+<p><a href="#theory">Fundamentos</a> · <a href="#hardware">Hardware</a> · <a href="#protocol">Protocolo y resultados</a> · <a href="#architecture">Arquitectura CPU/QPU</a></p>
 <h2 id="qubits">1 · Antes de medir</h2>
 <p><strong>Predicción.</strong> Prepará dos monedas cuánticas con una puerta H en cada qubit. Si la primera lectura da 0, ¿podés anticipar la segunda? Volvé a preguntártelo con el circuito de Bell de la sección de medición.</p>
 <p>Un qubit puro tiene estado <code>α|0⟩+β|1⟩</code> con amplitudes complejas y <code>|α|²+|β|²=1</code>. En la esfera de Bloch los polos representan 0 y 1. Ignorando la fase global, <code>α=cos(θ/2)</code> y <code>β=e^{iφ}sin(θ/2)</code>. La latitud determina los pesos y el ángulo φ alrededor del eje Z indica la fase relativa. Los estados + y − quedan en extremos opuestos del ecuador.</p>
@@ -178,11 +180,218 @@ U†U = I
 <p>En Von Neumann, el PC recorre instrucciones y datos de una memoria compartida. En el sistema híbrido, la CPU anfitriona compila el circuito y programa el controlador. En un transmon, pulsos de microondas calibrados cambian el estado y la lectura del resonador se amplifica, digitaliza y clasifica como bit. La CPU recibe resultados clásicos. Aer sustituye esa cadena física por cálculo numérico.</p>
 <p>La etapa fría del refrigerador de dilución opera en el intervalo de referencia de <strong>10–15 mK</strong>. Las trampas de iones confinan átomos cargados y permiten enfriar su movimiento con láser. El intervalo del transmon no es un requisito universal. Llevar cada cable hasta la etapa fría introduce calor. La <a href="https://research.ibm.com/publications/superconducting-qubits-principles-controlreadout-architectures-and-cryoelectronic-solutions">electrónica de control a 4 K</a> permite reducir cableado, pero también disipa energía. <a href="https://newsroom.ibm.com/2026-08-19-ibm-connects-its-first-modular-cryogenic-systems-in-milestone-toward-fault-tolerant-quantum-computing">Un ejemplo de refrigeración modular</a> ilustra el problema al escalar.</p>
 <p>En el modelo exponencial simple, la población excitada decae como exp(−t/T₁) y la coherencia como exp(−t/T₂). Si solo se pierde fase, el histograma en Z puede seguir mostrando coincidencias perfectas aunque se pierda la interferencia en X. Por eso el histograma ideal no mide la calidad de un dispositivo físico.</p>
+
+<h2 id="study">Guías de estudio</h2>
+<details id="theory"><summary>De las amplitudes a la correlación</summary><h3>¿Por qué la esfera tiene un ecuador?</h3>
+<p>Un estado puro normalizado admite la forma <code>cos(θ/2)|0⟩ + exp(iφ) sin(θ/2)|1⟩</code>. Sacamos una fase global porque multiplicar todas las amplitudes por el mismo número de módulo uno deja intacta toda probabilidad. Los ángulos fijan el vector de Bloch <code>(sin θ cos φ, sin θ sin φ, cos θ)</code>. El polo norte es |0⟩ y el sur es |1⟩. La proyección vertical determina P(0) = (1 + z)/2.</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Estado</th>
+<th>(x, y, z)</th>
+<th>P(0) en Z</th>
+<th>P(+) en X</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>(0, 0, 1)</td>
+<td>1</td>
+<td>½</td>
+</tr>
+<tr>
+<td>+</td>
+<td>(1, 0, 0)</td>
+<td>½</td>
+<td>1</td>
+</tr>
+<tr>
+<td>−</td>
+<td>(−1, 0, 0)</td>
+<td>½</td>
+<td>0</td>
+</tr>
+<tr>
+<td>+i</td>
+<td>(0, 1, 0)</td>
+<td>½</td>
+<td>½</td>
+</tr>
+</tbody>
+</table></div>
+<p>En el ecuador todas las lecturas Z son equiprobables. H antes de medir permite leer X. La identidad <code>H·S²·H = H·Z·H = X</code> explica cómo dos giros de fase, invisibles al leer Z, cambian el bit de salida. Con una sola T entre las dos H, P(0) = cos²(π/8) ≈ 0,8536.</p>
+<h3>Dos qubits, cuatro amplitudes</h3>
+<p>En la base 00, 01, 10, 11 de Qiskit, q₀ ocupa el dígito derecho. H sobre q₀ equivale a I ⊗ H. El producto tensorial distribuye cada amplitud del primer factor sobre todas las del segundo. Así, <code>|0⟩ ⊗ |+⟩</code> da (1,1,0,0)/√2. CX intercambia las posiciones 01 y 11, dejando (1,0,0,1)/√2.</p>
+<p>Si el par fuese un producto, su matriz de coeficientes tendría filas proporcionales y determinante cero. Para Φ⁺ esa matriz es I/√2 y su determinante es ½. Esto prueba el entrelazamiento del <strong>estado ideal calculado</strong>.</p>
+<h3>La trampa del histograma</h3>
+<p>Una mezcla que prepara 00 o 11 al azar da los mismos conteos en Z. En la matriz de densidad de Φ⁺ hay dos elementos adicionales, ρ₀₀,₁₁ y ρ₁₁,₀₀, ambos iguales a ½. La pérdida total de fase los anula. Tras H ⊗ H, las ramas de Φ⁺ interfieren y cancelan 01 y 10. En la mezcla se suman probabilidades y quedan cuatro resultados de ¼.</p>
+<p>Con pérdida d, el modelo aplica Z a q₀ con probabilidad d/2. La coherencia se multiplica por 1−d. En X, P(00) = P(11) = (2−d)/4 y P(01) = P(10) = d/4. Es una comparación entre preparaciones conocidas. Ver coincidencias en una sola base no certifica entrelazamiento.</p>
+<p>Fuentes y ejercicios adicionales en <a href="https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/single-systems/quantum-information">IBM Quantum, sistemas simples</a> y <a href="https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/multiple-systems/quantum-information">sistemas múltiples</a>.</p>
+</details>
+<details id="hardware"><summary>Del pulso a la lectura</summary><h3>Cinco preguntas de diseño</h3>
+<p>Los <a href="https://arxiv.org/abs/quant-ph/0002077">criterios de DiVincenzo</a> permiten comparar plataformas por su función. Para este circuito necesitamos dos qubits identificables, una preparación conocida, coherencia durante las puertas, operaciones suficientemente generales y lectura individual. La capacidad de ampliar el registro depende también de cómo seleccionamos cada qubit sin perturbar al vecino.</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Decisión</th>
+<th>Transmon</th>
+<th>Ion atrapado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qué codifica el bit cuántico</td>
+<td>Dos niveles de un circuito superconductor no lineal</td>
+<td>Dos niveles internos de un ion</td>
+</tr>
+<tr>
+<td>Preparación</td>
+<td>Dilución y, si hace falta, reinicio activo</td>
+<td>Enfriamiento del movimiento y bombeo óptico</td>
+</tr>
+<tr>
+<td>Control</td>
+<td>Microondas y acoplamiento entre circuitos</td>
+<td>Pulsos ópticos o microondas, modos de movimiento compartidos</td>
+</tr>
+<tr>
+<td>Lectura</td>
+<td>Distinguir la respuesta de un resonador</td>
+<td>Distinguir estados por fluorescencia</td>
+</tr>
+<tr>
+<td>Dificultad de escala</td>
+<td>Cableado, disipación, acoplos parásitos</td>
+<td>Direccionamiento, estabilidad óptica, modos colectivos</td>
+</tr>
+</tbody>
+</table></div>
+<p>En el <a href="https://arxiv.org/abs/cond-mat/0703002">transmon de Koch y colaboradores</a>, elevar la relación entre energía Josephson y energía de carga reduce la sensibilidad a fluctuaciones de carga. Queda una separación desigual entre transiciones que permite dirigir el pulso a los dos niveles de interés. Un pulso demasiado corto puede excitar niveles ajenos al qubit. En <a href="https://www.nist.gov/programs-projects/quantum-computing-trapped-ions">iones atrapados</a>, enfriar el movimiento ayuda a controlar la interacción que entrelaza los iones.</p>
+<h3>Qué enfría el refrigerador</h3>
+<p>La etapa de mezcla a 10–15 mK reduce la ocupación térmica excitada. Para un ejemplo ideal de dos niveles separados por 5 GHz, hf/k ≈ 0,24 K. A 15 mK la razón de poblaciones exp(−hf/kT) ronda 10⁻⁷. Es una estimación de equilibrio. Radiación residual y señales externas pueden aumentar la excitación real. Los cables de entrada necesitan atenuación y anclajes térmicos. La salida exige amplificación de bajo ruido. Acercar el <a href="https://research.ibm.com/publications/superconducting-qubits-principles-controlreadout-architectures-and-cryoelectronic-solutions">control a 4 K</a> reduce conexiones largas y añade una carga térmica que hay que presupuestar.</p>
+<h3>¿Se perdió energía o fase?</h3>
+<p>Con relajación exponencial, preparar 1, esperar t y medir Z permite ajustar T₁. Para T₂ se prepara una superposición y se convierte la fase en población mediante otra rotación. Un eco atenúa parte de las fluctuaciones lentas. Hay que indicar si se informó T₂ de eco o T₂* de Ramsey.</p>
+<p>En el <a href="https://qiskit-community.github.io/qiskit-experiments/manuals/characterization/tphi.html">modelo de tasas independientes</a>, 1/T₂ = 1/(2T₁) + 1/Tφ. Si T₁ = 60 μs y Tφ = 120 μs, T₂ = 60 μs. Después de 6 μs queda aproximadamente el 90,5 % de la coherencia inicial. El control de fase del laboratorio aísla un solo mecanismo y omite la relajación.</p>
+<h3>Qué implica escalar</h3>
+<p>El <a href="https://www.nature.com/articles/s41586-024-08449-y">experimento de corrección de errores con código de superficie</a> estudia cómo disminuye el error lógico al aumentar la distancia del código bajo condiciones de ruido suficientemente bajas. Eso requiere ciclos repetidos de detección y procesamiento clásico de resultados. Las 1.024 preparaciones independientes de Bell aquí no implementan corrección de errores.</p>
+</details>
+<details id="protocol"><summary>Protocolo de laboratorio</summary><h3>Pregunta e hipótesis</h3>
+<p>¿Podemos distinguir Φ⁺ de una pareja que perdió la fase? Medir en Z debería producir solo 00 y 11 en ambos casos. Medir en X debería separar las dos preparaciones. La primera parte muestrea un simulador ideal. La segunda calcula probabilidades con matrices de densidad.</p>
+<h3>Procedimiento reproducible</h3>
+<p>Usá el entorno de Python 3.12 de la guía principal. Ejecutá desde la raíz, con el entorno activado.</p>
+<pre><code class="language-shell">python -B -m unittest discover -s cuantica -v
+python -B cuantica/bell_qiskit.py --output-dir evidence
+python -B cuantica/basis_lab.py --loss 0
+python -B cuantica/basis_lab.py --loss 1
+</code></pre>
+<p>En el <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/cuantica/bell_qiskit.py">script de Bell</a>, <code>h(0)</code> reparte amplitudes, <code>cx(0, 1)</code> las correlaciona y <code>barrier()</code> delimita la preparación. Cada medida escribe qᵢ en cᵢ. Se transpila para Aer y se repite el circuito 1.024 veces con semilla 131. Verificá escenario, orden de bits, versiones y semilla en el JSON antes de comparar figuras.</p>
+<h3>Resultado de referencia</h3>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>c₁c₀</th>
+<th>Ideal</th>
+<th>Esperado</th>
+<th>Observado</th>
+<th>Diferencia</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>00</td>
+<td>½</td>
+<td>512</td>
+<td>524</td>
+<td>+12</td>
+</tr>
+<tr>
+<td>01</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>10</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>11</td>
+<td>½</td>
+<td>512</td>
+<td>500</td>
+<td>−12</td>
+</tr>
+</tbody>
+</table></div>
+<p>Bajo el modelo ideal, K, el número de 00, sigue Binomial(1024, ½). La media es 512 y la desviación típica es 16. Para 524 el contraste bilateral suma P(K ≤ 500) + P(K ≥ 524) = 0,47231. Una desviación así o mayor es habitual. El valor p no expresa la probabilidad de que el circuito sea correcto. El umbral 0,001 del validador detecta desequilibrios extremos y admite un riesgo pequeño de falsa alarma. Cualquier 01 o 10 falla directamente en este modelo ideal.</p>
+<h3>Controles y conclusión</h3>
+<p>Al retirar CX, q₁ permanece en 0 y salen 00 y 01. La prueba negativa exige que el mismo validador rechace esa corrida. Para el par con CX, cambiar la pérdida de 0 a 1 conserva (½,0,0,½) en Z y cambia X a (¼,¼,¼,¼). En X las etiquetas 0 y 1 representan + y −. Comprobar ambas bases permite distinguir los dos modelos propuestos. Los resultados no estiman el ruido de una QPU real.</p>
+<p>Compará el <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/cuantica/resultados/bell_counts.json">registro original</a> con el paquete descargable de <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/.github/workflows/quantum.yml">Bell lab</a>. Cada ejecución correcta del workflow conserva las figuras, el JSON, las trazas y ambos extremos de fase durante 14 días.</p>
+</details>
+<details id="architecture"><summary>Del PC de Byte Bakers a la QPU</summary><h3>Dos recorridos paso a paso</h3>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Etapa</th>
+<th>ADD AX, 1 en la CPU de Excel</th>
+<th>Preparar y medir Φ⁺</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Descripción</td>
+<td>Dos bytes 30h y 01h en memoria</td>
+<td>Un programa de Python construye un circuito</td>
+</tr>
+<tr>
+<td>Preparación</td>
+<td>PC apunta al primer byte</td>
+<td>El host adapta las puertas y su orden al backend</td>
+</tr>
+<tr>
+<td>Ejecución</td>
+<td>Seis pulsos de búsqueda, luego AX → TA, inmediato → TB y ALU → AX</td>
+<td>En hardware, el controlador programa pulsos físicos sobre qubits inicializados</td>
+</tr>
+<tr>
+<td>Salida</td>
+<td>AX = 00h y CF = 1 si AX empezaba en FFh</td>
+<td>La lectura produce dos bits por intento. El host cuenta las cadenas</td>
+</tr>
+<tr>
+<td>Repetición</td>
+<td>Para el mismo estado inicial, ADD es determinista</td>
+<td>Cada intento prepara el estado de nuevo y muestrea un resultado</td>
+</tr>
+</tbody>
+</table></div>
+<p>La <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/src/modControlUnit.bas">unidad de control</a> actualiza PC e IR. El contador de programa del host sigue activo mientras ejecuta Python. Ese PC no recorre las amplitudes cuánticas. Un controlador de hardware puede tener sus propias instrucciones clásicas, bucles y decisiones condicionadas a mediciones.</p>
+<h3>Dónde termina la simulación</h3>
+<p><strong>Ruta local.</strong> Python → circuito lógico → transpilación para Aer → evolución numérica en CPU → muestreo → conteos. Los pulsos de la interfaz de Excel son microoperaciones didácticas. No representan el tiempo físico de una puerta cuántica.</p>
+<p><strong>Ruta física.</strong> Python → transpilación al conjunto de puertas y conectividad del dispositivo → secuenciador → pulsos calibrados → QPU → señal analógica → clasificación digital → conteos. Una CNOT lógica puede requerir varias operaciones físicas. Al cambiar de dispositivo hay que comprobar cómo se asignan qubits lógicos, qubits físicos y bits clásicos.</p>
+<h3>Una prueba de defensa</h3>
+<p>Si una ruta física produce 01, ¿está roto el programa? Primero comprobá el circuito ideal, la asignación de bits y la base de lectura. Después contrastá errores de preparación, puerta y lectura con los datos de calibración. La regla que rechaza cualquier 01 en la ejecución ideal no debe aplicarse sin cambios a una QPU.</p>
+<p>La <a href="https://quantum.cloud.ibm.com/docs/en/guides/transpile">guía de transpilación de Qiskit</a> explica las restricciones del backend. Compará la ruta local con la <a href="https://quantum.cloud.ibm.com/docs/en/qiskit/simulate-with-qiskit-aer">guía de Aer</a>.</p>
+</details>
 <a href="#top">↑ Cuántica</a></article>
 </main>
 <script>
 const sw = document.getElementById("language");
 sw.onclick = () => { sw.hash = location.hash; };
+function openGuide() {
+  const target = document.getElementById(location.hash.slice(1));
+  if (target?.tagName === "DETAILS") {
+    target.open = true;
+    target.scrollIntoView();
+  }
+}
+window.addEventListener("hashchange", openGuide);
+openGuide();
 </script>
 </body>
 </html>

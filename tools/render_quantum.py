@@ -18,11 +18,34 @@ MATH = [
 ]
 
 
+def read_source(path, ref):
+    if ref:
+        return subprocess.check_output(["git", "show", f"{ref}:{path.as_posix()}"]).decode()
+    return path.read_text(encoding="utf-8")
+
+
+def guides(en, ref):
+    suffix = "_EN" if en else ""
+    collection = []
+    for topic in ("theory", "hardware", "protocol", "architecture"):
+        path = Path("cuantica/guides", topic + suffix + ".md")
+        title, _, text = read_source(path, ref).split("\n\n", 2)
+        fragment = MarkdownIt().enable("table").render(text)
+        fragment = fragment.replace("<h2>", "<h3>").replace("</h2>", "</h3>")
+        fragment = fragment.replace("<table>", '<div class="scroll" tabindex="0"><table>')
+        fragment = fragment.replace("</table>", "</table></div>")
+        fragment = fragment.replace('href="../../', f'href="{REPO}/blob/develop/')
+        fragment = fragment.replace('href="../', f'href="{REPO}/blob/develop/cuantica/')
+        collection.append(
+            f'<details id="{topic}"><summary>{html.escape(title.removeprefix("# "))}</summary>'
+            f'{fragment}</details>'
+        )
+    return "\n".join(collection)
+
+
 def render(en, ref):
     name = "README_EN.md" if en else "README.md"
-    path = Path("cuantica", name)
-    source = (subprocess.check_output(["git", "show", f"{ref}:{path.as_posix()}"]).decode()
-              if ref else path.read_text(encoding="utf-8"))
+    source = read_source(Path("cuantica", name), ref)
     language, tail, switch, other = ("en", "-en", "Español", "") if en else ("es", "", "English", "-en")
     title, back = ("Quantum computing", "Back to portal") if en else ("Cuántica", "Volver al portal")
     # Accessible, offline equivalents of the three display equations in the handout.
@@ -47,6 +70,10 @@ def render(en, ref):
     body = body.replace('src="resultados/bell_histogram.png"', 'src="media/bell.png"')
     body = re.sub(r'href="(?!https:|bell(?:-en)?\.html)([^"]+)"',
                   lambda m: f'href="{REPO}/blob/develop/cuantica/{m[1]}"', body)
+    body = re.sub(r'href="[^"]*/guides/(\w+?)(?:_EN)?\.md"', r'href="#\1"', body)
+    lab = "lab.html?lang=en" if en else "lab.html"
+    action = "Try the interactive lab →" if en else "Probar el laboratorio →"
+    more = "Study guides" if en else "Guías de estudio"
     ids = iter(["qubits", "phase", "pairs", "intro0", "intro1", "intro2", "intro3", "videos", "defense"])
     nav = []
 
@@ -76,14 +103,27 @@ def render(en, ref):
 </div></header>
 <main class="wrap reader">
 <aside><small>{title.upper()}</small>
-<nav>{chr(10).join(nav)}</nav>
+<nav>{chr(10).join(nav)}<a href="#study">{more}</a></nav>
+<a class="back" href="{lab}">{action}</a>
 <a class="back" href="index{tail}.html#cuantica">← {back}</a>
 <a class="back" href="index{tail}.html#pair-8">V15 + V16 →</a></aside>
-<article>{body}<a href="#top">↑ {title}</a></article>
+<article><a href="{lab}">{action}</a>{body}
+<h2 id="study">{more}</h2>
+{guides(en, ref)}
+<a href="#top">↑ {title}</a></article>
 </main>
 <script>
 const sw = document.getElementById("language");
 sw.onclick = () => {{ sw.hash = location.hash; }};
+function openGuide() {{
+  const target = document.getElementById(location.hash.slice(1));
+  if (target?.tagName === "DETAILS") {{
+    target.open = true;
+    target.scrollIntoView();
+  }}
+}}
+window.addEventListener("hashchange", openGuide);
+openGuide();
 </script>
 </body>
 </html>
