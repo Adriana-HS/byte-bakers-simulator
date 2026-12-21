@@ -1,10 +1,30 @@
 # Byte Bakers — Advanced Computer Simulator
 
 <p align="center">
-  <img src="docs/logo/logo-horizontal.png" alt="Byte Bakers" width="520"/>
+  <img src="docs/logo/logo-horizontal.png" alt="Byte Bakers" width="340"/>
 </p>
 
-> 🇪🇸 [Versión en español](README.md)
+[Español](README.md) · **English**
+
+[Portal](https://adriana-hs.github.io/byte-bakers-simulator/?lang=en) · [Download Excel](https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm) · [Videos](https://adriana-hs.github.io/byte-bakers-simulator/?lang=en#capsulas) · [Quantum lab with Qiskit](cuantica/README_EN.md)
+
+The published workbook is on `main`. This walkthrough uses the `develop` interface. Preview the proposed [extended lab](https://github.com/Adriana-HS/byte-bakers-simulator/pull/158) and [guided portal](https://github.com/Adriana-HS/byte-bakers-simulator/pull/159) separately.
+
+## Where does the extra bit go?
+
+![Byte, our bread mascot, shows eight zeros in AX with both the carry and zero flags set.](assets/byte-carry.svg)
+
+After [setting up the integrated simulator](#1-download-and-run), paste these three lines into **Programs → ASM** and select **Compile & Load**.
+
+```asm
+MOV AX, 0xFF
+ADD AX, 1
+HLT
+```
+
+In **Simulator**, press **Step** until each instruction finishes. After `MOV`, AX holds `FFh` (255). Adding one needs nine bits. AX keeps the low eight (`00h`), the carry sets `CF` and the zero result sets `ZF`. Check both flags before `HLT`.
+
+**Hardware tour** · [CPU architecture](#2-cpu-architecture) → [System buses and tri-state buffers](#5-system-buses-and-tri-state-buffers) → [Memory map](#8-memory-map) → [Input/Output: keyboard and 8x1 LCD](#11-inputoutput-keyboard-and-8x1-lcd)
 
 An 8-bit computer simulator built in **Excel + VBA**: a CPU with 4 general-purpose registers, system buses with **tri-state buffers** and high impedance (High-Z), an animated control word, an **L1I / L1D / L2** cache hierarchy, 512 bytes of **paged virtual memory** on top of 256 bytes of RAM, and memory-mapped peripherals (**keyboard** and **8x1 LCD**).
 
@@ -17,9 +37,9 @@ An 8-bit computer simulator built in **Excel + VBA**: a CPU with 4 general-purpo
 
 | Member | Role | VBA modules |
 |---|---|---|
-| **Adriana** | CPU, system buses and integration | `modConfig`, `modState`, `modISA`, `modCPU`, `modALU`, `modBus`, `modControlWord`, `modControlUnit`, `modPanelCPU` |
-| **Karen** | Memory hierarchy and repository tooling | `modDevTools`, `modVMem`, `modMMU`, `modMemory`, `modCache`, `modPanelMemory` |
-| **Misael** | Input/Output, software and user interface | `modUI`, `modDashboard`, `modKeyboard`, `modLCD`, `modIO`, `modAssembler`, `modLoader` |
+| [**Adriana**](src/modControlUnit.bas) | CPU, system buses and integration | `modConfig`, `modState`, `modISA`, `modCPU`, `modALU`, `modBus`, `modControlWord`, `modControlUnit`, `modPanelCPU` |
+| [**Karen**](src/modMMU.bas) | Memory hierarchy and repository tooling | `modDevTools`, `modVMem`, `modMMU`, `modMemory`, `modCache`, `modPanelMemory` |
+| [**Misael**](src/modDashboard.bas) | Input/Output, software and user interface | `modUI`, `modDashboard`, `modKeyboard`, `modLCD`, `modIO`, `modAssembler`, `modLoader` |
 
 Kanban board: [GitHub Projects](https://github.com/users/Adriana-HS/projects/4)
 
@@ -50,7 +70,7 @@ Kanban board: [GitHub Projects](https://github.com/users/Adriana-HS/projects/4)
 
 ## 1. Download and run
 
-**Direct download.** [Download ByteBakers.xlsm from main](https://github.com/Adriana-HS/byte-bakers-simulator/raw/refs/heads/main/excel/ByteBakers.xlsm). Open it in **Microsoft Excel desktop for Windows** and enable the workbook macros. This link downloads the file on the `main` branch. [Release v1.0.0](https://github.com/Adriana-HS/byte-bakers-simulator/releases/tag/v1.0.0) preserves the second midterm workbook.
+**Direct download.** [Download ByteBakers.xlsm from main](https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm). Open it in **Microsoft Excel desktop for Windows** and enable macros only if you trust the file. This link downloads the file on the `main` branch. [Release v1.0.0](https://github.com/Adriana-HS/byte-bakers-simulator/releases/tag/v1.0.0) preserves the second midterm workbook.
 
 **Integrated Simulator and source code.** This guide's screenshots and walkthroughs show the final project interface. To work with modules in development, [download the develop source archive](https://github.com/Adriana-HS/byte-bakers-simulator/archive/refs/heads/develop.zip) and extract the whole folder, or clone the branch. Keep `excel/` alongside `src/` and `programs/` so the workbook tools can find the modules and sample programs.
 
@@ -61,7 +81,7 @@ Kanban board: [GitHub Projects](https://github.com/users/Adriana-HS/projects/4)
 3. Run `InstallCppEditor` if Programs still has the old buttons or you need to install the C++ editor. It also rebuilds the current catalog. Run `BuildISASheet` to update the ISA and signal reference.
 4. In **Programs**, select **Example - Multiply**, click **Open**, and then click **Compile & Load**. Go to **Simulator** and click **Run** or **Step**. When it reaches `HLT`, `DX` and `M[080h]` contain `23h`, or 35.
 
-Use the [Releases page](https://github.com/Adriana-HS/byte-bakers-simulator/releases) to download a tagged version. Follow the [delivery portal issue](https://github.com/Adriana-HS/byte-bakers-simulator/issues/137) for portal progress.
+Use the [Releases page](https://github.com/Adriana-HS/byte-bakers-simulator/releases) to download a tagged version.
 
 ## 2. CPU architecture
 

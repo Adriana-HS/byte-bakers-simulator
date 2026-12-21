@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 168" width="720" height="168">
+ <title>Byte · FFh + 01h → AX = 00h · CF = 1 · ZF = 1</title>
+ <rect width="720" height="168" rx="18" fill="#112139"/>
+ <circle cx="88" cy="84" r="67" fill="#fff1ce"/>
+ <g transform="translate(23 15) scale(2.5)" fill="#192037">
+ <ellipse class="bb-shadow" cx="26" cy="44" rx="16" ry="2" fill="#7a553d" opacity=".23"/>
+ <g class="bb-legs">
+  <path class="bb-left" d="M13 35h5v8h-7v-3h2zM22 35h3v7h-4v-3h1z"/>
+  <path class="bb-right" d="M34 35h5v5h2v3h-7zM27 35h3v4h1v3h-4z"/>
+ </g>
+ <g class="bb-body">
+  <g class="bb-arm"><path d="M9 30H4v-6H1v-5h6v5h2z"/><path d="M3 21h2v3H3z" fill="#ffb344"/></g>
+  <g class="bb-hand"><path d="M43 27h4v-4h4v7h-3v3h-5z"/><path d="M48 25h2v3h-2z" fill="#ffb344"/></g>
+  <path d="M8 38V27H5v-5H3v-9h3v-3h5V8h30v2h5v3h3v9h-2v5h-3v11z"/>
+  <path fill="#b54b21" d="M10 36V25H7v-5H5v-6h3v-2h5v-2h26v2h5v2h3v6h-2v5h-3v11z"/>
+  <path fill="#ff8a38" d="M10 31v-7H8v-4H5v-6h3v-2h5v-2h26v2h5v2h2v5h-3v4h-2v8z"/>
+  <path fill="#ffd57e" d="M13 33V23h-3v-7h5v-3h22v3h5v7h-3v10z"/>
+  <path fill="#ffefae" d="M13 30v-8h-3v-6h5v-3h22v3h4v6h-3v8z"/>
+  <path fill="#ffffff" d="M7 16h2v-3h5v-2h10v2h-9v2h-5v4H7zM36 11h3v2h-3z"/>
+  <path fill="#ffd57e" d="M15 16h2v2h-2zM35 18h2v2h-2zM24 14h2v2h-2z"/>
+  <path fill="#ff8a38" d="M12 34h12v1H12zM38 34h3v1h-3z"/>
+  <g class="bb-face">
+   <path fill="#fa8863" d="M14 26h5v2h-5zM33 26h5v2h-5z"/>
+   <g class="bb-eyes"><path d="M17 20h4v6h-4zM31 20h4v6h-4z"/><path fill="#fff" d="M18 20h2v2h-2zM32 20h2v2h-2z"/></g>
+   <path class="bb-smile" d="M23 25h2v2h2v-2h2v3h-1v1h-4v-1h-1z"/></g></g>
+ </g>
+ <g font-family="monospace" font-weight="bold" font-size="23" fill="#fff1ce">
+  <text x="186" y="51">FFh + 01h</text>
+  <text x="479" y="51" fill="#ffc176">CF 1</text>
+  <text x="606" y="51" fill="#86edd2">ZF 1</text>
+  <text x="186" y="117">AX</text>
+  <rect x="238" y="76" width="47" height="58" rx="7" fill="#22425a"/>
+  <text x="261" y="116" text-anchor="middle" font-size="32" fill="#86edd2">0</text>
+  <rect x="294" y="76" width="47" height="58" rx="7" fill="#22425a"/>
+  <text x="317" y="116" text-anchor="middle" font-size="32" fill="#86edd2">0</text>
+  <rect x="350" y="76" width="47" height="58" rx="7" fill="#22425a"/>
+  <text x="373" y="116" text-anchor="middle" font-size="32" fill="#86edd2">0</text>
+  <rect x="406" y="76" width="47" height="58" rx="7" fill="#22425a"/>
+  <text x="429" y="116" text-anchor="middle" font-size="32" fill="#86edd2">0</text>
+  <rect x="462" y="76" width="47" height="58" rx="7" fill="#22425a"/>
+  <text x="485" y="116" text-anchor="middle" font-size="32" fill="#86edd2">0</text>
+  <rect x="518" y="76" width="47" height="58" rx="7" fill="#22425a"/>
+  <text x="541" y="116" text-anchor="middle" font-size="32" fill="#86edd2">0</text>
+  <rect x="574" y="76" width="47" height="58" rx="7" fill="#22425a"/>
+  <text x="597" y="116" text-anchor="middle" font-size="32" fill="#86edd2">0</text>
+  <rect x="630" y="76" width="47" height="58" rx="7" fill="#22425a"/>
+  <text x="653" y="116" text-anchor="middle" font-size="32" fill="#86edd2">0</text>
+ </g>
+</svg>
