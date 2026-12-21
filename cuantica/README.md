@@ -111,19 +111,25 @@ El modelo de Excel busca instrucciones en memoria y actualiza registros y bander
 
 **El entregable práctico es el par Φ⁺.** Las seis trazas son ejercicios de preparación. En la demostración de los primeros 15 minutos, abrí [el script](bell_qiskit.py), ejecutalo con el comando de la sección 4 y mostrá los dos PNG y el JSON. Usá V15 (3:15) y V16 (3:24), presentados por Karen, para repasar.
 
+| Evidencia | Dónde comprobarla |
+|---|---|
+| H, CX, barrera y orden de bits | `build_bell_circuit()` → [circuito](resultados/bell_circuit.png) |
+| Simulador, mediciones y semilla | `simulate()` → [conteos](resultados/bell_counts.json) |
+| Muestreo y distribución ideal | `save_histogram()` → [barras y media esperada](resultados/bell_histogram.png) |
+
 ### ¿Por qué es reversible?
 
-$
+$$
 X=\begin{pmatrix}0&1\\1&0\end{pmatrix},\quad
 H=\frac{1}{\sqrt{2}}\begin{pmatrix}1&1\\1&-1\end{pmatrix},\quad
 S=\mathrm{diag}(1,i),\quad T=\mathrm{diag}(1,e^{i\pi/4}).
-$
+$$
 
-$
+$$
 \mathrm{CX}_{0\to1}=
 \begin{pmatrix}1&0&0&0\\0&0&0&1\\0&0&1&0\\0&1&0&0\end{pmatrix},
 \quad U^\dagger U=I.
-$
+$$
 
 En orden 00, 01, 10, 11, CNOT intercambia 01 y 11 porque q₀ controla q₁. X y CNOT permutan la base. Las columnas de H tienen norma uno y producto interno (1−1)/2 = 0. S y T solo introducen factores de módulo uno. Por tanto, la adjunta deshace cada operación y la norma se conserva. En particular, H² = I y T² = S.
 

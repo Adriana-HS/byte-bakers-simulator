@@ -111,19 +111,25 @@ The Excel model fetches instructions from memory and updates registers and flags
 
 **The practical deliverable is the Φ⁺ pair.** The six traces are rehearsal exercises. During the opening 15-minute demo, open [the script](bell_qiskit.py), run the command in section 4 and show both PNGs and the JSON. Review V15 (3:15) and V16 (3:24), presented by Karen.
 
+| Evidence | Where to look |
+|---|---|
+| H, CX, barrier, bit order | `build_bell_circuit()` → [circuit](resultados/bell_circuit.png) |
+| Backend, shots, seed | `simulate()` → [counts](resultados/bell_counts.json) |
+| Sampling vs ideal | `save_histogram()` → [bars and expected mean](resultados/bell_histogram.png) |
+
 ### Why is it reversible?
 
-$
+$$
 X=\begin{pmatrix}0&1\\1&0\end{pmatrix},\quad
 H=\frac{1}{\sqrt{2}}\begin{pmatrix}1&1\\1&-1\end{pmatrix},\quad
 S=\mathrm{diag}(1,i),\quad T=\mathrm{diag}(1,e^{i\pi/4}).
-$
+$$
 
-$
+$$
 \mathrm{CX}_{0\to1}=
 \begin{pmatrix}1&0&0&0\\0&0&0&1\\0&0&1&0\\0&1&0&0\end{pmatrix},
 \quad U^\dagger U=I.
-$
+$$
 
 In 00, 01, 10, 11 order, CNOT swaps 01 and 11 because q₀ controls q₁. X and CNOT permute basis vectors. The columns of H have unit norm and inner product (1−1)/2 = 0. S and T introduce unit-modulus factors. Thus the adjoint undoes each operation and the norm is preserved. In particular, H² = I and T² = S.
 
