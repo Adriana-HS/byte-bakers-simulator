@@ -19,8 +19,27 @@ For B800h, the [control unit](../../src/modControlUnit.bas) logs the sixth fetch
 - With Chrome and Python Playwright installed, run `python tools/check_portal.py`. The smoke test blocks external traffic. It checks English and Spanish at 390 and 1360 px, 1,536 trace inputs per model, the gallery, keyboard entry, the four challenges, local progress, Byte settings, all eight pair handoffs, short metadata, reader pages and legacy routes.
 - Separate signed-out Chrome check on 20 December 2026: all 16 embedded videos began playback, longest 4:39. This measures startup and duration only. The caption audit found automatic Spanish on V05–08 and V15–16. Verify manual Spanish and English tracks, synchronization and V06 presenter visibility before release. Update the per-video caption list in [portal.js](../../docs/portal.js) after checking.
 - Both manual snapshots use the root READMEs at 1b0d4f5. Review chapters, diagram exports and image links again if those sources change.
-- Lab pages use the two quantum guides at 4a819bc. Install `markdown-it-py` and use `python tools/render_quantum.py` after #158 merges. For an independent checkout use `--ref origin/feature/adriana/quantum-learning-module`. Check the offline equations when changing the guides.
+- Lab pages use the two quantum guides and the four paired study guides at 98d3fa3. Install `markdown-it-py` and use `python tools/render_quantum.py` after #158 merges. For an independent checkout use `--ref origin/feature/adriana/quantum-learning-module`. Check the offline equations when changing the guides.
 - Compare the [desktop](console-es-1360.png), [mobile ES](console-es-390.png), [mobile EN](console-en-390.png) and [Bell](bell-es.png) previews.
+
+## Interactive quantum lab
+
+[Desktop](lab-es.png) · [Mobile](sphere-en.png)
+
+Open `docs/lab.html` or use the portal's quantum section. The browser samples its own analytic model. The archived Aer run remains separate. Phase loss affects only q₀ and omits energy relaxation and readout errors.
+
+- Compare Z and X at 0% and 100% loss with CNOT on. Z keeps equal bits. X changes from equal bits to four equally probable pairs.
+- Turn off CNOT. Check the right bit and left bit separately. Select 10, 100, 1024 and 10000 shots. Download the JSON and compare counts with the theoretical probabilities.
+- On the Bloch sphere, reset before each sequence. HH returns |0⟩. HSSH produces |1⟩. HT leaves a 50/50 Z measurement with a 45° relative phase.
+
+After #158 is available, use Python 3.12 with the quantum dependencies for the first command. Use a Python environment with Playwright and an installed Chrome browser for the second. Write the generated references outside the checkout.
+
+~~~shell
+python -B tools/lab_reference.py ../lab-reference.json
+python tools/check_lab.py --reference ../lab-reference.json
+~~~
+
+The comparison uses 84 Qiskit density matrices (21 loss settings × two bases × two CNOT states) and 120 transformed Bloch vectors (five polar angles × six azimuths × four gates). The Chrome test also checks bilingual links, exporting a sample and the guide sections at 320, 390, 1024 and 1300 px.
 
 ## Publishing
 
