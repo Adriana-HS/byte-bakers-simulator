@@ -1,141 +1,416 @@
 <!doctype html>
 <html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Simulador de arquitectura de 8 bits y biblioteca de Byte Bakers para SIS-131.">
-  <meta name="color-scheme" content="light">
-  <title>Byte Bakers · SIS-131</title>
-  <link rel="icon" href="logo/logo-32.png">
-  <link rel="stylesheet" href="portal.css">
-  <link rel="stylesheet" href="byte-guide.css">
-  <script src="portal.js" defer></script>
-  <script src="byte-guide.js" defer></script>
-</head>
-<body>
-  <a class="skip" href="#contenido" data-text="skip">Saltar al contenido</a>
-  <header class="mast">
-    <div class="wrap mast-inner">
-      <a class="brand" href="#inicio" aria-label="Byte Bakers">
-        <img src="logo/logo-transparent.png" width="44" height="44" alt="">
-        <strong>Byte Bakers</strong>
-      </a>
-      <nav aria-label="Secciones" data-label="nav">
-        <a href="#capsulas" data-text="navVideos">Cápsulas</a>
-        <a href="#recursos" data-text="navResources">Recursos</a>
-        <a href="#equipo" data-text="navTeam">Equipo</a>
-      </nav>
-      <div class="lang" role="group" aria-label="Idioma" data-label="language">
-        <button type="button" data-language="es" lang="es" aria-label="Español" aria-pressed="true">ES</button>
-        <button type="button" data-language="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Byte Bakers · Simulador de 8 bits · UCB</title>
+    <link rel="icon" href="media/chef.png" />
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="byte.css" />
+    <link rel="stylesheet" href="portal.css" />
+    <script defer src="motor.js"></script>
+    <script defer src="portal.js"></script>
+    <link rel="stylesheet" href="companion.css" />
+    <script defer src="companion.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#inicio">Saltar al contenido</a>
+    <div class="uni">
+      <div class="wrap">
+        <img class="ucb" src="media/ucb.webp" alt="" width="38" height="38" />
+        <span><span class="ucb-full">Universidad Católica Boliviana “San Pablo” · Sede Santa Cruz</span><span class="ucb-short">UCB “San Pablo” · Santa Cruz</span></span
+        ><span>Ingeniería de Software · II–2026<span class="ucb-full"> · Ing. Paulo César Loayza Carrasco</span></span>
       </div>
     </div>
-  </header>
-
-  <main id="contenido">
-    <section class="hero" id="inicio" aria-labelledby="hero-title">
-      <div class="wrap hero-grid">
-        <div>
-          <div class="institution">
-            <strong>Universidad Católica Boliviana “San Pablo”</strong>
-            <span data-text="course">Santa Cruz · SIS-131 · Arquitectura de Computadoras</span>
-            <span data-text="faculty">Docente · Ing. Paulo César Loayza Carrasco</span>
+    <header>
+      <div class="wrap">
+        <a href="#inicio" class="logo"><img src="media/chef.png" alt="" width="48" />Byte Bakers</a>
+        <nav id="menu">
+          <a href="#excel">Excel</a><a href="manual.html">README</a><a href="#capsulas">Cápsulas</a
+          ><a href="#retos">Desafíos</a><a href="#cuantica">Cuántica</a><a href="#equipo">Equipo</a>
+        </nav>
+        <div class="row">
+          <div class="langs">
+            <a href="index.html" hreflang="es" aria-current="true">ES</a
+            ><a href="index-en.html" hreflang="en" aria-current="false">EN</a>
           </div>
-          <h1 id="hero-title" data-text="hero">Seguí el recorrido de un byte.</h1>
-          <p class="hero-copy" data-text="heroCopy">Explorá la CPU, la jerarquía de memoria y el teclado de una computadora de 8 bits. Usá el simulador de Excel para avanzar micropaso a micropaso.</p>
-          <div class="actions">
-            <a class="primary" id="workbook-download" href="https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm" data-text="download">Descargar simulador XLSM</a>
-            <a class="secondary" href="#capsulas" id="start-byte-guide" data-text="browse">Recorrer con Byte ↓</a>
+          <button aria-label="Menú" aria-expanded="false" aria-controls="menu" id="burger">☰</button>
+        </div>
+      </div>
+    </header>
+    <main id="inicio">
+      <section id="circuito" class="hero wrap">
+        <div class="intro">
+          <small><i></i> ARQUITECTURA DE COMPUTADORAS · SIS-131</small>
+          <h1>¿Por qué<br /><em>255 + 1</em><br />da cero?</h1>
+          <p>
+            Este modelo didáctico muestra los ocho bits de AX. Hacé la suma y seguí la pista del noveno.
+          </p>
+          <div class="row">
+            <button class="button" id="run">Ejecutar suma <span>▶</span></button
+            ><button id="step" class="step">Un pulso →</button>
+          </div>
+          <button id="returnBox" class="sub step" hidden></button>
+          <p class="sub">
+            <a href="#traza" id="openTrace">Ver la traza ↓</a> ·
+            <a
+              id="workbook-download"
+              href="https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm"
+              >Obtener el simulador de Excel ↗</a
+            >
+          </p>
+        </div>
+        <div>
+          <div class="machine">
+            <div class="hardware">
+              <b>BB–08</b><span>PROCESADOR DE 8 BITS</span><span class="slots"></span>
+            </div>
+            <div class="glass">
+              <div class="status"><span id="phase">LISTO</span><span id="count"></span></div>
+              <div class="axis"><span>REGISTRO AX</span><b id="decimal"></b></div>
+              <div id="bits" aria-label="Ocho bits de AX"></div>
+              <div class="wires">
+                <span class="track"></span><b id="transfer"></b><span class="track"></span>
+              </div>
+              <div class="flags">
+                <div><b>CF</b> Acarreo <strong>0</strong></div>
+                <div><b>ZF</b> Cero <strong>0</strong></div>
+                <div><b>SF</b> Signo <strong>0</strong></div>
+              </div>
+              <div class="leds" aria-hidden="true"></div>
+            </div>
+            <div class="modes">
+              <button data-op="add" aria-pressed="true">ADD AX, 1</button
+              ><button data-op="inc">INC AX</button><button data-op="err">B800h</button>
+            </div>
+            <div class="dials">
+              <label
+                >AX inicial
+                <input id="seed" type="number" min="0" max="255" step="1" value="255" /></label
+              ><button id="carry" aria-pressed="false">CF inicial · 0</button
+              ><button id="reset">↺ Reiniciar</button>
+            </div>
+          </div>
+          <div class="under"><span id="note" role="status"></span></div>
+        </div>
+      </section>
+
+      <details id="traza" class="trace">
+        <summary class="wrap">Explorar los micropasos <span>PC / MAR / MDR / IR&nbsp; +</span></summary>
+        <div class="log">
+          <div class="wrap">
+            <div class="log-head">
+              <small>TRAZA DE LA INSTRUCCIÓN</small>
+              <div class="row">
+                <button id="prev">← Retroceder</button><button id="next">Avanzar →</button>
+              </div>
+            </div>
+            <div id="path"></div>
+            <div id="regs"></div>
+            <p id="why"></p>
+            <details>
+              <summary>¿Qué estoy simulando?</summary>
+              <p>
+                Modelo didáctico de dos instrucciones y un fallo de decodificación. Cada botón reproduce
+                un micropaso lógico de la unidad de control. El programa empieza en 000h y el ejemplo
+                inválido en 024h. La memoria de instrucciones ya está preparada. Se omiten latencias,
+                caché, paginación y periféricos. El salto JC se predice a partir de CF, sin ejecutarlo.
+              </p>
+              <p>
+                <a
+                  href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/src/modControlUnit.bas"
+                  >Unidad de control ↗</a
+                >
+                ·
+                <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/src/modALU.bas"
+                  >ALU ↗</a
+                >
+                ·
+                <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/docs/ISA.md"
+                  >Instrucciones ↗</a
+                >
+              </p>
+            </details>
           </div>
         </div>
-        <figure class="hero-visual">
-          <div class="screen">
-            <img src="img/portal-simulator.png" width="1920" height="1029" alt="Captura de Excel con la CPU, los buses activos y el mapa de memoria de Byte Bakers" data-alt="heroAlt">
+      </details>
+      <section class="lab" id="excel">
+        <div class="wrap pad">
+          <small>01 / EL SIMULADOR EN EXCEL</small>
+          <h2>Así se ve por dentro.</h2>
+          <p class="lead">
+            La caja de arriba muestra una instrucción por vez. En el libro podés cargar un programa, ver
+            los buses en acción y seguir lo que pasa en memoria.
+          </p>
+          <div class="sheets">
+            <div id="sheetTabs"></div>
+            <div class="gallery">
+              <button id="zoom" aria-label="Ampliar captura">
+                <img id="frame" src="img/manual-simulator.png" alt="Panel de la CPU" /><span
+                  >Ampliar ↗</span
+                >
+              </button>
+              <div class="bar">
+                <button id="back" aria-label="Captura anterior">←</button><strong id="picno"></strong
+                ><button id="forward" aria-label="Siguiente captura">→</button>
+              </div>
+              <p id="caption" aria-live="polite"></p>
+            </div>
           </div>
-          <figcaption data-text="heroCaption">Simulator · Una lectura de memoria en la hoja de Excel</figcaption>
-        </figure>
-      </div>
-    </section>
+          <div class="row">
+            <a
+              class="button"
+              href="https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm"
+              >Descargar Excel ↓</a
+            ><a href="manual.html#s13">Abrir el manual ↗</a
+            ><span class="sub">Libro .xlsm · 943 KiB · Excel de escritorio con VBA</span>
+          </div>
+          <dialog id="light">
+            <div class="bar">
+              <button id="magnify">Ver al 100 %</button><button id="closePic">Cerrar ×</button>
+            </div>
+            <div class="imageView"><img id="bigPic" alt="" /></div>
+            <p id="bigText"></p>
+          </dialog>
+        </div>
+      </section>
 
-    <section class="wrap library" id="capsulas" aria-labelledby="library-title">
-      <div class="section-heading">
-        <h2 id="library-title" data-text="library">Biblioteca de cápsulas</h2>
-        <p id="library-count"></p>
-      </div>
-      <p id="caption-help" class="caption-help" data-text="captionHelp">Para cambiar los subtítulos, abrí la configuración del reproductor y elegí Español o Inglés entre las pistas disponibles.</p>
-      <div id="video-pairs" class="pairs"></div>
-      <noscript>
-        <p>Activá JavaScript para abrir la galería. You can also find the videos on the team’s channels.</p>
-        <ul>
-          <li><a href="https://www.youtube.com/@ahs77/videos">Adriana Hernández</a></li>
-          <li><a href="https://www.youtube.com/@KARENLIZLANDIVARZAMBRANA/videos">Karen Liz Landívar Zambrana</a></li>
-          <li><a href="https://www.youtube.com/@MISAELALVAROGUZMANVILLARROEL/videos">Misael Álvaro Guzmán Villarroel</a></li>
-        </ul>
-      </noscript>
-    </section>
+      <section class="wrap pad" id="manual">
+        <small><i></i> 02 / README · ES + EN</small>
+        <h2>Del diagrama al código.</h2>
+        <div class="chapters">
+          <a href="manual.html#s1"><small>01</small>Descarga e instalación<span>↗</span></a
+          ><a href="manual.html#s3"><small>03</small>Instrucciones y opcodes<span>↗</span></a
+          ><a href="manual.html#s6"><small>06</small>Palabra de control<span>↗</span></a
+          ><a href="manual.html#s8"><small>08</small>Mapa de memoria<span>↗</span></a
+          ><a href="manual.html#s12"><small>12</small>Programas y editor CRUD<span>↗</span></a
+          ><a href="manual.html#s13"><small>13</small>Manual ilustrado<span>↗</span></a>
+        </div>
+        <div class="row">
+          <a class="button" href="manual.html">Leer los 16 capítulos →</a
+          ><a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/README.md"
+            >Original en GitHub ↗</a
+          >
+        </div>
+      </section>
+      <section class="school" id="capsulas">
+        <div class="wrap pad">
+          <small>03 / 16 CÁPSULAS · 8 PARES</small>
+          <h2>De la teoría a la práctica.</h2>
+          <div class="classbar">
+            <input
+              id="search"
+              type="search"
+              placeholder="Buscar tema o expositor"
+              aria-label="Buscar en las cápsulas"
+            />
+            <div id="cc">
+              <span>Preferencia CC</span><button data-cc="es">ES</button><button data-cc="en">EN</button>
+            </div>
+          </div>
+          <div class="library">
+            <div>
+              <div id="topicList"></div>
+              <p id="matchCount" class="sub" role="status"></p>
+            </div>
+            <div id="pairView">
+              <div class="bar">
+                <h3 id="pairTitle"></h3>
+                <div class="row">
+                  <button id="former" aria-label="Par anterior">←</button
+                  ><button id="later" aria-label="Siguiente par">→</button>
+                </div>
+              </div>
+              <div id="players"></div>
+              <div class="bar" id="extra"></div>
+              <p class="sub" id="ccInfo"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="wrap pad" id="retos">
+        <small><i></i> 04 / ÁRBOL DE DESAFÍOS</small>
+        <h2>¿Qué pasará en el próximo pulso?</h2>
+        <p class="lead">
+          Empezá en la raíz. Después elegí qué investigar. Las dos ramas se vuelven a encontrar en el
+          salto final.
+        </p>
+        <div class="challenge">
+          <div class="treeBox">
+            <div class="bar">
+              <b id="progress"></b><button class="sub" id="startOver">Reiniciar retos ↺</button>
+            </div>
+            <div id="tree">
+              <svg viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true">
+                <path
+                  d="M200 60V92H100V150H300V92H200M100 150V210H200V260M300 150V210H200"
+                  fill="none"
+                  stroke="#7a948b"
+                  stroke-width="3"
+                  stroke-dasharray="6 5"
+                />
+              </svg>
+            </div>
+          </div>
+          <div class="question">
+            <small id="qtitle"></small>
+            <h3 id="ask"></h3>
+            <div id="opts"></div>
+            <p id="feedback" role="status" role="status"></p>
+            <div class="row">
+              <button class="step" id="try">Ver en la caja ↑</button
+              ><button class="outline" id="advance">Siguiente →</button>
+            </div>
+          </div>
+        </div>
+      </section>
 
-    <section class="resources" id="recursos" aria-labelledby="resources-title">
+      <section class="quantum" id="cuantica">
+        <div class="wrap pad">
+          <small>05 / QISKIT · AERSIMULATOR</small>
+          <h2>Dos qubits, una medición conjunta.</h2>
+          <div class="qcols">
+            <div>
+              <p>
+                Karen preparó el estado de Bell |Φ⁺⟩ con una puerta Hadamard y una CNOT. En las 1.024
+                mediciones del simulador los dos bits siempre coincidieron.
+              </p>
+              <img
+                src="media/circuit.png"
+                alt="Circuito con H, CNOT y medición de ambos qubits"
+                loading="lazy"
+              />
+              <a href="bell.html">Ver circuito, hardware y pasos de ejecución →</a>
+            </div>
+            <div>
+              <div class="bar"><strong>Resultados de la corrida</strong><small>SEMILLA 131</small></div>
+              <div class="hist">
+                <div>
+                  <code>00</code>
+                  <div><span style="width: 51.171875%"></span></div>
+                  <b>524</b>
+                </div>
+                <div>
+                  <code>01</code>
+                  <div><span style="width: 0%"></span></div>
+                  <b>0</b>
+                </div>
+                <div>
+                  <code>10</code>
+                  <div><span style="width: 0%"></span></div>
+                  <b>0</b>
+                </div>
+                <div>
+                  <code>11</code>
+                  <div><span style="width: 48.828125%"></span></div>
+                  <b>500</b>
+                </div>
+              </div>
+              <p class="sub">
+                La probabilidad ideal de 00 y 11 es del 50 % para cada uno. El muestreo explica la
+                diferencia observada.
+              </p>
+              <div class="row">
+                <a
+                  href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/cuantica/bell_qiskit.py"
+                  >Python ↗</a
+                ><a
+                  href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/cuantica/resultados/bell_counts.json"
+                  >JSON ↗</a
+                ><a href="#pair-8">V15 + V16 ↑</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="wrap pad" id="cortos">
+        <small><i></i> 06 / CORTOS EXTRA · SIN AUDIO</small>
+        <h2>Un minuto entre clases.</h2>
+        <div class="cinema">
+          <div class="screen"><video id="reel" playsinline controls preload="metadata"></video></div>
+          <div class="playList">
+            <button data-clip="0"><span>01</span>Dos ceros, un solo salto <b>22 s</b></button
+            ><button data-clip="1"><span>02</span>¿128 o −128? <b>19 s</b></button>
+            <p id="reelText"></p>
+            <div class="row">
+              <button class="button" id="reelTest">Probar en la caja →</button
+              ><a id="clipLink">Abrir MP4 ↗</a>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="wrap pad" id="equipo">
+        <small>07 / BYTE BAKERS · UCB</small>
+        <h2>Quién hizo cada parte.</h2>
+        <div class="three">
+          <article id="adriana">
+            <img src="media/adriana.jpg" loading="lazy" alt="Adriana Hernández Severich" /><small
+              >CPU · ISA · Buses</small
+            >
+            <h3>Adriana Hernández Severich</h3>
+            <p>
+              Diseñó la CPU y los buses e integró los módulos en Excel. Documentó el recorrido de las
+              instrucciones, desde el contador de programa hasta la escritura en un registro.
+            </p>
+            <div class="row">
+              <a href="#pair-1">Clases ↑</a><a href="https://www.youtube.com/@ahs77/videos">YouTube ↗</a
+              ><a
+                href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/src/modControlUnit.bas"
+                >VBA ↗</a
+              >
+            </div>
+          </article>
+          <article id="karen">
+            <img src="media/karen.jpg" loading="lazy" alt="Karen Liz Landívar Zambrana" /><small
+              >MMU · Caché · Qiskit</small
+            >
+            <h3>Karen Liz Landívar Zambrana</h3>
+            <p>
+              Trabajó en la jerarquía de memoria y la traducción de direcciones. Implementó pruebas de
+              paginación y el experimento del estado de Bell en Qiskit.
+            </p>
+            <div class="row">
+              <a href="#pair-3">Clases ↑</a
+              ><a href="https://www.youtube.com/@KARENLIZLANDIVARZAMBRANA/videos">YouTube ↗</a
+              ><a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/src/modMMU.bas"
+                >VBA ↗</a
+              >
+            </div>
+          </article>
+          <article id="misael">
+            <img src="media/misael.jpg" loading="lazy" alt="Misael Álvaro Guzmán Villarroel" /><small
+              >UI · LCD · Periféricos</small
+            >
+            <h3>Misael Álvaro Guzmán Villarroel</h3>
+            <p>
+              Desarrolló la interfaz y las animaciones del simulador. Integró el editor de programas, el
+              teclado y la pantalla LCD para seguir la ejecución desde el tablero.
+            </p>
+            <div class="row">
+              <a href="#pair-5">Clases ↑</a
+              ><a href="https://www.youtube.com/@MISAELALVAROGUZMANVILLARROEL/videos">YouTube ↗</a
+              ><a
+                href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/src/modDashboard.bas"
+                >VBA ↗</a
+              >
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+    <footer id="recursos">
       <div class="wrap">
-        <div class="section-heading"><h2 id="resources-title" data-text="navResources">Recursos</h2></div>
-        <ul class="resource-list">
-          <li><a href="https://github.com/Adriana-HS/byte-bakers-simulator" data-text="repo">Repositorio</a></li>
-          <li><a href="https://github.com/users/Adriana-HS/projects/4" data-text="board">Tablero Kanban</a></li>
-          <li><a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/README.md" id="manual" data-text="manual">Manual del simulador</a></li>
-          <li id="slides-resource">
-            <a href="slides/final.html" data-text="slides" hidden>Diapositivas de la defensa</a>
-            <span class="unavailable" data-text="slidesPending">Diapositivas de la defensa · pendientes</span>
-          </li>
-          <li><a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/cuantica/bell_qiskit.py" data-text="bellCode">Experimento de Bell · código Qiskit</a></li>
-        </ul>
+        <h3>Recursos del proyecto</h3>
+        <div class="row">
+          <a href="https://github.com/Adriana-HS/byte-bakers-simulator">GitHub ↗</a
+          ><a href="https://github.com/users/Adriana-HS/projects/4">Kanban ↗</a
+          ><a
+            href="https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm"
+            >Excel ↓</a
+          ><a id="slides-resource" href="slides/final.html">Diapositivas ↗</a
+          ><a href="manual.html">README</a><a href="bell.html">Qiskit</a><a href="#inicio">Inicio ↑</a>
+        </div>
       </div>
-    </section>
-
-    <section class="wrap team" id="equipo" aria-labelledby="team-title">
-      <div class="section-heading"><h2 id="team-title" data-text="team">El equipo</h2></div>
-      <div class="people">
-        <article class="person">
-          <img src="slides/img/adriana.jpg" width="600" height="600" loading="lazy" alt="">
-          <h3>Adriana Hernández</h3>
-          <p data-text="adriana">Diseño de la CPU, ISA y buses. Integra el libro y documenta el recorrido de las instrucciones.</p>
-        </article>
-        <article class="person">
-          <img src="slides/img/karen.jpg" width="600" height="600" loading="lazy" alt="">
-          <h3>Karen Liz Landívar Zambrana</h3>
-          <p data-text="karen">Diseño de memoria, caché y MMU. Implementa las pruebas de paginación y el experimento de Bell.</p>
-        </article>
-        <article class="person">
-          <img src="slides/img/misael.jpg" width="600" height="600" loading="lazy" alt="">
-          <h3>Misael Álvaro Guzmán Villarroel</h3>
-          <p data-text="misael">Interfaz, animación y periféricos. Implementa el editor de programas y la integración visual del simulador.</p>
-        </article>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <div class="wrap">
-      <strong>Byte Bakers</strong>
-      <span data-text="footer">Proyecto final · SIS-131 · Santa Cruz</span>
-    </div>
-  </footer>
-
-  <aside class="byte-guide" id="byte-guide" aria-labelledby="byte-guide-title" hidden>
-    <div class="byte-guide-head">
-      <h2 id="byte-guide-title">Recorrido Byte</h2>
-      <button type="button" class="byte-guide-close" id="close-byte-guide" aria-label="Cerrar el recorrido">×</button>
-    </div>
-    <div class="byte-route" aria-hidden="true">
-      <div class="byte-route-line">
-        <div class="byte-route-stops"></div>
-        <span class="byte-route-token">B</span>
-      </div>
-    </div>
-    <p class="byte-guide-status" role="status"><span id="byte-guide-count"></span> <strong id="byte-guide-station"></strong></p>
-    <div class="byte-guide-actions">
-      <button type="button" id="byte-guide-previous">Anterior</button>
-      <button type="button" id="byte-guide-next">Siguiente par →</button>
-      <a id="byte-guide-download" hidden>Descargar XLSM ↓</a>
-    </div>
-  </aside>
-</body>
+    </footer>
+  </body>
 </html>
