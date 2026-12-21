@@ -404,6 +404,8 @@
         "Thanks for joining me! Each profile links to a module that person worked on.",
       ),
     );
+  } else if (one("#lab-byte")) {
+    mount("lab", one("#lab-byte"), "quantum", () => one("#tip").textContent);
   } else if (one("#bb-missing")) {
     mount(
       "404",
