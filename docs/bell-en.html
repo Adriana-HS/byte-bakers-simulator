@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Byte Bakers · Quantum computing</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="docs.css">
+<link rel="stylesheet" href="companion.css">
+<script defer src="companion.js"></script>
+</head>
+<body id="top">
+<header><div class="wrap">
+<a class="logo" href="index-en.html"><img src="media/chef.png" alt="" width="42">Byte Bakers</a>
+<a class="outline" id="language" href="bell.html">Español</a>
+</div></header>
+<main class="wrap reader">
+<aside><small>QUANTUM COMPUTING</small>
+<nav><a href="#qubits">1 · Before measuring</a>
+<a href="#phase">2 · Making phase visible</a>
+<a href="#pairs">3 · Independence and entanglement</a>
+<a href="#intro0">4 · Verification in Qiskit</a>
+<a href="#intro1">Preparation and measurement</a>
+<a href="#intro2">Result</a>
+<a href="#intro3">From classical host to quantum hardware</a>
+<a href="#videos">Watch and check</a>
+<a href="#defense">5 · Lab defense · G5 and I5</a></nav>
+<a class="back" href="index-en.html#cuantica">← Back to portal</a>
+<a class="back" href="index-en.html#pair-8">V15 + V16 →</a></aside>
+<article><h1>From one qubit to a Bell pair with Qiskit</h1>
+<p><a href="bell.html">Español</a></p>
+<p>This experiment prepares the entangled |Φ⁺⟩ state and measures both qubits 1024 times on <strong>AerSimulator</strong>. Python runs the demo on the host CPU, separately from the classical Excel simulator.</p>
+<h2 id="qubits">1 · Before measuring</h2>
+<p><strong>Prediction.</strong> Prepare two quantum coins by applying H to each qubit. If the first readout is 0, can you predict the second? Try the same question with the Bell circuit in the measurement section.</p>
+<p>A pure qubit has state <code>α|0⟩+β|1⟩</code> with complex amplitudes and <code>|α|²+|β|²=1</code>. The Bloch sphere has 0 and 1 at its poles. Ignoring global phase, <code>α=cos(θ/2)</code> and <code>β=e^{iφ}sin(θ/2)</code>. Latitude determines the weights and the angle φ around Z gives the relative phase. The + and − states sit opposite each other on the equator.</p>
+<p>By the Born rule, the probability of measuring 0 in the Z basis is <code>|α|²</code>. After observing 0 the qubit is in |0⟩, so an immediate repeat ideally gives 0 again. Prepare the circuit anew for each shot to sample its distribution. An n-qubit register has 2ⁿ computational basis states. Each readout returns one n-bit string.</p>
+<h2 id="phase">2 · Making phase visible</h2>
+<p>Unitary gates are reversible by their adjoints. X swaps amplitudes, H maps (a,b) to (a+b,a−b)/√2 and CNOT applies X to the target in each basis term whose control is 1. S and T multiply the |1⟩ amplitude by i and exp(iπ/4) respectively. Their inverses rotate phase in the opposite direction.</p>
+<p>Before reading the last row, predict whether inserting two S gates changes the result of H → H. Each row describes the state <strong>without intermediate measurement</strong>.</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Sequence</th>
+<th>Amplitudes (0, 1)</th>
+<th>P(0), P(1)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start</td>
+<td>(1, 0)</td>
+<td>1, 0</td>
+</tr>
+<tr>
+<td>H</td>
+<td>(1, 1)/√2</td>
+<td>½, ½</td>
+</tr>
+<tr>
+<td>H → S</td>
+<td>(1, i)/√2</td>
+<td>½, ½</td>
+</tr>
+<tr>
+<td>H → S → S</td>
+<td>(1, −1)/√2</td>
+<td>½, ½</td>
+</tr>
+<tr>
+<td>H → S → S → H</td>
+<td>(0, 1)</td>
+<td>0, 1</td>
+</tr>
+</tbody>
+</table></div>
+<p>H → H returns 0. With the two S gates, the final H combines terms that cancel at 0 and reinforce at 1. Try X and H → T in <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/cuantica/experiments.py">the lab</a> too.</p>
+<h2 id="pairs">3 · Independence and entanglement</h2>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Preparation from 00 (q₁q₀ order)</th>
+<th>P(00)</th>
+<th>P(01)</th>
+<th>P(10)</th>
+<th>P(11)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>H on both, state ++</td>
+<td>¼</td>
+<td>¼</td>
+<td>¼</td>
+<td>¼</td>
+</tr>
+<tr>
+<td>H on q₀ then CNOT targeting q₁</td>
+<td>½</td>
+<td>0</td>
+<td>0</td>
+<td>½</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Answer.</strong> In ++ each amplitude is ½ and the second bit remains equally likely to be 0 or 1. With the Bell pair, observing 0 on one qubit leaves the other in 0. The Bell state cannot factor into two single-qubit states. A classical 50/50 mixture of 00 and 11 also gives these frequencies in Z. To distinguish these two cases, apply H to both before readout. The Φ+ pair still agrees in the X basis while the mixture gives all four strings equally often.</p>
+<p><a href="https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/single-systems/quantum-information">Single systems at IBM Quantum</a> · <a href="https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/multiple-systems/quantum-information">Multiple systems</a></p>
+<h2 id="intro0">4 · Verification in Qiskit</h2>
+<h3>Reproduce on Windows</h3>
+<p>From the repository root, with Python 3.12 available.</p>
+<pre><code class="language-powershell">py -3.12 -m venv &quot;$env:TEMP\bytebakers-bell&quot;
+$bellPython = Join-Path $env:TEMP 'bytebakers-bell\Scripts\python.exe'
+&amp; $bellPython -m pip install -r .\cuantica\requirements.txt
+$env:PYTHONUTF8 = &quot;1&quot;
+&amp; $bellPython -B .\cuantica\experiments.py --predict --lang en
+&amp; $bellPython -B -m unittest discover -s cuantica -v
+&amp; $bellPython -B .\cuantica\bell_qiskit.py --output-dir &quot;$env:TEMP\bytebakers-bell-resultados&quot;
+</code></pre>
+<p><a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/cuantica/requirements.txt">Dependencies</a> are pinned. <a href="https://quantum.cloud.ibm.com/docs/en/api/qiskit/qiskit.quantum_info.Statevector">Statevector</a> computes ideal amplitudes at each step. Omit <code>--predict</code> to print all six traces at once. <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/cuantica/test_experiments.py">Tests</a> check the predictions, relative phase, wire order and counts. Compare the temporary output to the <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/cuantica/resultados/bell_counts.json">archived run</a>. Only omit <code>--output-dir</code> if intentionally replacing the archive.</p>
+<h2 id="intro1">Preparation and measurement</h2>
+<p>Each qubit qᵢ is measured into bit cᵢ. Qiskit displays the bits in c₁c₀ order. The state labels use the same order, q₁q₀.</p>
+<pre><code>H = [[1,1],[1,−1]] / √2
+|00⟩ → (|00⟩ + |01⟩)/√2 → (|00⟩ + |11⟩)/√2
+</code></pre>
+<p>CNOT leaves q₀ (the control) unchanged and flips q₁ (the target) only when the control is 1. A barrier separates preparation from readout. A measurement in the computational basis yields each outcome with probability equal to the squared magnitude of its amplitude. Ideally, P(00)=P(11)=1/2 and P(01)=P(10)=0. <a href="https://quantum.cloud.ibm.com/docs/en/guides/quick-start">IBM Quantum Bell example</a></p>
+<p><img src="media/circuit.png" alt="Bell circuit with H, CNOT, a barrier, and two measurements" /></p>
+<h2 id="intro2">Result</h2>
+<p>With seed 131, the run returned <strong>524 <code>00</code> measurements</strong> (51.17%) and <strong>500 <code>11</code> measurements</strong> (48.83%). Outcomes <code>01</code> and <code>10</code> had zero counts. The difference from an exact 512/512 split comes from sampling.</p>
+<p><img src="media/bell.png" alt="Histogram of the 1024 measurements for 00, 01, 10, and 11" /></p>
+<h2 id="intro3">From classical host to quantum hardware</h2>
+<ul>
+<li><strong>Transmons.</strong> Superconducting circuits with Josephson junctions. They operate at cryogenic temperatures and use electromagnetic signals, typically microwaves, for control and readout. <a href="https://research.ibm.com/publications/superconducting-qubits-principles-controlreadout-architectures-and-cryoelectronic-solutions">IBM Research control and readout architectures</a></li>
+<li><strong>Trapped ions.</strong> Electromagnetic fields confine charged atoms. Internal states encode the qubit, and lasers can control and read those states. <a href="https://www.nist.gov/programs-projects/quantum-computing-trapped-ions">NIST quantum computing with trapped ions</a></li>
+<li><strong>Decoherence.</strong> Interaction with the environment degrades a quantum state. T₁ describes energy relaxation from |1⟩ toward |0⟩. T₂ describes loss of phase coherence and includes both relaxation and dephasing. <a href="https://quantum.cloud.ibm.com/docs/en/ibm-quantum-compute/qpu-information">IBM Quantum qubit properties</a></li>
+<li><strong>Host CPU and QPU.</strong> In a hardware run, the classical host prepares and compiles the circuit, coordinates submission, and processes the results. Control electronics apply operations to the QPU, and readout electronics convert the measured signal into classical bits. Here AerSimulator runs the ideal model on the local host. <a href="https://quantum.cloud.ibm.com/docs/en/qiskit/simulate-with-qiskit-aer">Simulation with Qiskit Aer</a></li>
+</ul>
+<pre><code>CPU → control pulses → QPU → readout → bits → CPU
+CPU → Aer → CPU
+</code></pre>
+<p>The Excel model fetches instructions from memory and updates registers and flags. Here the host compiles a circuit, repeats it and counts bit strings. A dilution refrigerator suppresses thermal excitations in superconducting processors. Trapped ions use laser cooling and electromagnetic confinement. The local Aer path bypasses physical pulses and readout.</p>
+<h2 id="videos">Watch and check</h2>
+<p><a href="https://www.youtube.com/watch?v=Me0f71icES4">V15 · Concepts and hardware</a> → <a href="https://www.youtube.com/watch?v=QkZY3qhhrro">V16 · Bell in Qiskit</a> → <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/cuantica/bell_qiskit.py">Run the circuit</a>. Use sections 1–3 to practice phase and independence before V16. The December 2026 portal review found automatic Spanish captions only on both videos. Manual ES and EN tracks still need verification.</p>
+<h2 id="defense">5 · Lab defense · G5 and I5</h2>
+<p><strong>The practical deliverable is the Φ⁺ pair.</strong> The six traces are rehearsal exercises. During the opening 15-minute demo, open <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/cuantica/bell_qiskit.py">the script</a>, run the command in section 4 and show both PNGs and the JSON. Review V15 (3:15) and V16 (3:24), presented by Karen.</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Evidence</th>
+<th>Where to look</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>H, CX, barrier, bit order</td>
+<td><code>build_bell_circuit()</code> → <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/cuantica/resultados/bell_circuit.png">circuit</a></td>
+</tr>
+<tr>
+<td>Backend, shots, seed</td>
+<td><code>simulate()</code> → <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/cuantica/resultados/bell_counts.json">counts</a></td>
+</tr>
+<tr>
+<td>Sampling vs ideal</td>
+<td><code>save_histogram()</code> → <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/develop/cuantica/resultados/bell_histogram.png">bars and expected mean</a></td>
+</tr>
+</tbody>
+</table></div>
+<h3>Why is it reversible?</h3>
+<pre><code>X = [[0,1],[1,0]]    H = [[1,1],[1,−1]] / √2
+S = diag(1,i)      T = diag(1,exp(iπ/4))
+</code></pre>
+<pre><code>CX(0,1) = [[1,0,0,0],[0,0,0,1],[0,0,1,0],[0,1,0,0]]
+U†U = I
+</code></pre>
+<p>In 00, 01, 10, 11 order, CNOT swaps 01 and 11 because q₀ controls q₁. X and CNOT permute basis vectors. The columns of H have unit norm and inner product (1−1)/2 = 0. S and T introduce unit-modulus factors. Thus the adjoint undoes each operation and the norm is preserved. In particular, H² = I and T² = S.</p>
+<h3>What does measurement destroy?</h3>
+<p>In <code>build_bell_circuit</code>, H creates the two amplitudes and CX correlates the bits. The barrier keeps the compiler from moving gates across the preparation/readout boundary. When reading q₀, the projector for outcome 0 retains |00⟩/√2 with squared norm ½. Normalizing gives |00⟩. Outcome 1 leaves |11⟩. Measurement destroys coherence between the branches even though the recorded bit can be read again. Each qubit has reduced density matrix I/2 even as the pair occupies a pure state.</p>
+<p>In <code>simulate</code>, the seed makes sampling repeatable. The standard deviation of the 00 count is √(1024 × ½ × ½) = 16. The observed excess of 12 is 0.75 standard deviations. <code>save_histogram</code> keeps both zero bins visible. <strong>Live change</strong> in a scratch copy, insert <code>circuit.x(1)</code> before the barrier. Only 01 and 10 now occur. The Φ⁺ validator should fail. Explain why before adapting the checks to Ψ⁺.</p>
+<h3>What limits the physical machine?</h3>
+<p>In Von Neumann execution, the PC selects instructions in memory shared with data. In a hybrid system the host CPU compiles a circuit and schedules the controller. For a transmon, calibrated microwave pulses drive the state and the resonator readout is amplified, digitized and classified into a bit. The CPU receives classical results. Aer replaces this physical chain with numerical computation.</p>
+<p>The cold stage of the dilution refrigerator operates in the reference range of <strong>10–15 mK</strong>. Ion traps confine charged atoms and can laser-cool their motion. The transmon range is platform-specific. Every cable reaching the cold stage adds heat. <a href="https://research.ibm.com/publications/superconducting-qubits-principles-controlreadout-architectures-and-cryoelectronic-solutions">Control electronics at 4 K</a> could reduce wiring but also dissipate power. <a href="https://newsroom.ibm.com/2026-08-19-ibm-connects-its-first-modular-cryogenic-systems-in-milestone-toward-fault-tolerant-quantum-computing">A modular cooling example</a> illustrates the scaling challenge.</p>
+<p>In a simple exponential model, excited-state population decays as exp(−t/T₁) and coherence as exp(−t/T₂). Pure dephasing can leave perfect matches in the Z histogram even as X interference fades. The ideal histogram alone cannot measure hardware quality.</p>
+<a href="#top">↑ Quantum computing</a></article>
+</main>
+<script>
+const sw = document.getElementById("language");
+sw.onclick = () => { sw.hash = location.hash; };
+</script>
+</body>
+</html>
