@@ -106,3 +106,37 @@ El modelo de Excel busca instrucciones en memoria y actualiza registros y bander
 ## Mirar y comprobar
 
 [V15 · Conceptos y hardware](https://www.youtube.com/watch?v=Me0f71icES4) → [V16 · Bell en Qiskit](https://www.youtube.com/watch?v=QkZY3qhhrro) → [Ejecutar el circuito](bell_qiskit.py). Practicá fase e independencia en las secciones 1–3 antes de V16. En la revisión de diciembre de 2026 solo se encontraron subtítulos automáticos en español en ambos videos. Falta verificar pistas manuales ES y EN.
+
+## 5 · Defensa de laboratorio · G5 e I5
+
+**El entregable práctico es el par Φ⁺.** Las seis trazas son ejercicios de preparación. En la demostración de los primeros 15 minutos, abrí [el script](bell_qiskit.py), ejecutalo con el comando de la sección 4 y mostrá los dos PNG y el JSON. Usá V15 (3:15) y V16 (3:24), presentados por Karen, para repasar.
+
+### ¿Por qué es reversible?
+
+$
+X=\begin{pmatrix}0&1\\1&0\end{pmatrix},\quad
+H=\frac{1}{\sqrt{2}}\begin{pmatrix}1&1\\1&-1\end{pmatrix},\quad
+S=\mathrm{diag}(1,i),\quad T=\mathrm{diag}(1,e^{i\pi/4}).
+$
+
+$
+\mathrm{CX}_{0\to1}=
+\begin{pmatrix}1&0&0&0\\0&0&0&1\\0&0&1&0\\0&1&0&0\end{pmatrix},
+\quad U^\dagger U=I.
+$
+
+En orden 00, 01, 10, 11, CNOT intercambia 01 y 11 porque q₀ controla q₁. X y CNOT permutan la base. Las columnas de H tienen norma uno y producto interno (1−1)/2 = 0. S y T solo introducen factores de módulo uno. Por tanto, la adjunta deshace cada operación y la norma se conserva. En particular, H² = I y T² = S.
+
+### ¿Qué destruye la medición?
+
+En `build_bell_circuit`, H crea las dos amplitudes y CX correlaciona los bits. La barrera separa etapas para el compilador. Al leer q₀, el proyector para el resultado 0 conserva |00⟩/√2, de norma al cuadrado ½. Al normalizar queda |00⟩. Para 1 queda |11⟩. La medición destruye la coherencia entre esas ramas, aunque el bit leído pueda repetirse. Cada qubit por separado tiene matriz reducida I/2 aun cuando el par está en un estado puro.
+
+En `simulate`, la semilla permite repetir el muestreo. La desviación típica del conteo de 00 es √(1024 × ½ × ½) = 16. El exceso observado de 12 equivale a 0,75 desviaciones. `save_histogram` conserva los dos ceros visibles. **Cambio en vivo** en una copia temporal, insertá `circuit.x(1)` antes de la barrera. Ahora salen 01 y 10. El validador de Φ⁺ debe fallar. Explicá por qué antes de adaptar las comprobaciones a Ψ⁺.
+
+### ¿Qué limita a la máquina real?
+
+En Von Neumann, el PC recorre instrucciones y datos de una memoria compartida. En el sistema híbrido, la CPU anfitriona compila el circuito y programa el controlador. En un transmon, pulsos de microondas calibrados cambian el estado y la lectura del resonador se amplifica, digitaliza y clasifica como bit. La CPU recibe resultados clásicos. Aer sustituye esa cadena física por cálculo numérico.
+
+La etapa fría del refrigerador de dilución opera en el intervalo de referencia de **10–15 mK**. Las trampas de iones confinan átomos cargados y permiten enfriar su movimiento con láser. El intervalo del transmon no es un requisito universal. Llevar cada cable hasta la etapa fría introduce calor. La [electrónica de control a 4 K](https://research.ibm.com/publications/superconducting-qubits-principles-controlreadout-architectures-and-cryoelectronic-solutions) permite reducir cableado, pero también disipa energía. [Un ejemplo de refrigeración modular](https://newsroom.ibm.com/2026-08-19-ibm-connects-its-first-modular-cryogenic-systems-in-milestone-toward-fault-tolerant-quantum-computing) ilustra el problema al escalar.
+
+En el modelo exponencial simple, la población excitada decae como exp(−t/T₁) y la coherencia como exp(−t/T₂). Si solo se pierde fase, el histograma en Z puede seguir mostrando coincidencias perfectas aunque se pierda la interferencia en X. Por eso el histograma ideal no mide la calidad de un dispositivo físico.

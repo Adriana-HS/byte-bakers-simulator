@@ -106,3 +106,37 @@ The Excel model fetches instructions from memory and updates registers and flags
 ## Watch and check
 
 [V15 · Concepts and hardware](https://www.youtube.com/watch?v=Me0f71icES4) → [V16 · Bell in Qiskit](https://www.youtube.com/watch?v=QkZY3qhhrro) → [Run the circuit](bell_qiskit.py). Use sections 1–3 to practice phase and independence before V16. The December 2026 portal review found automatic Spanish captions only on both videos. Manual ES and EN tracks still need verification.
+
+## 5 · Lab defense · G5 and I5
+
+**The practical deliverable is the Φ⁺ pair.** The six traces are rehearsal exercises. During the opening 15-minute demo, open [the script](bell_qiskit.py), run the command in section 4 and show both PNGs and the JSON. Review V15 (3:15) and V16 (3:24), presented by Karen.
+
+### Why is it reversible?
+
+$
+X=\begin{pmatrix}0&1\\1&0\end{pmatrix},\quad
+H=\frac{1}{\sqrt{2}}\begin{pmatrix}1&1\\1&-1\end{pmatrix},\quad
+S=\mathrm{diag}(1,i),\quad T=\mathrm{diag}(1,e^{i\pi/4}).
+$
+
+$
+\mathrm{CX}_{0\to1}=
+\begin{pmatrix}1&0&0&0\\0&0&0&1\\0&0&1&0\\0&1&0&0\end{pmatrix},
+\quad U^\dagger U=I.
+$
+
+In 00, 01, 10, 11 order, CNOT swaps 01 and 11 because q₀ controls q₁. X and CNOT permute basis vectors. The columns of H have unit norm and inner product (1−1)/2 = 0. S and T introduce unit-modulus factors. Thus the adjoint undoes each operation and the norm is preserved. In particular, H² = I and T² = S.
+
+### What does measurement destroy?
+
+In `build_bell_circuit`, H creates the two amplitudes and CX correlates the bits. The barrier keeps the compiler from moving gates across the preparation/readout boundary. When reading q₀, the projector for outcome 0 retains |00⟩/√2 with squared norm ½. Normalizing gives |00⟩. Outcome 1 leaves |11⟩. Measurement destroys coherence between the branches even though the recorded bit can be read again. Each qubit has reduced density matrix I/2 even as the pair occupies a pure state.
+
+In `simulate`, the seed makes sampling repeatable. The standard deviation of the 00 count is √(1024 × ½ × ½) = 16. The observed excess of 12 is 0.75 standard deviations. `save_histogram` keeps both zero bins visible. **Live change** in a scratch copy, insert `circuit.x(1)` before the barrier. Only 01 and 10 now occur. The Φ⁺ validator should fail. Explain why before adapting the checks to Ψ⁺.
+
+### What limits the physical machine?
+
+In Von Neumann execution, the PC selects instructions in memory shared with data. In a hybrid system the host CPU compiles a circuit and schedules the controller. For a transmon, calibrated microwave pulses drive the state and the resonator readout is amplified, digitized and classified into a bit. The CPU receives classical results. Aer replaces this physical chain with numerical computation.
+
+The cold stage of the dilution refrigerator operates in the reference range of **10–15 mK**. Ion traps confine charged atoms and can laser-cool their motion. The transmon range is platform-specific. Every cable reaching the cold stage adds heat. [Control electronics at 4 K](https://research.ibm.com/publications/superconducting-qubits-principles-controlreadout-architectures-and-cryoelectronic-solutions) could reduce wiring but also dissipate power. [A modular cooling example](https://newsroom.ibm.com/2026-08-19-ibm-connects-its-first-modular-cryogenic-systems-in-milestone-toward-fault-tolerant-quantum-computing) illustrates the scaling challenge.
+
+In a simple exponential model, excited-state population decays as exp(−t/T₁) and coherence as exp(−t/T₂). Pure dephasing can leave perfect matches in the Z histogram even as X interference fades. The ideal histogram alone cannot measure hardware quality.

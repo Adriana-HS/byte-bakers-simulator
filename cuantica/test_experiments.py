@@ -6,7 +6,8 @@ from math import sqrt
 from pathlib import Path
 
 import numpy as np
-from qiskit.quantum_info import Statevector
+from qiskit.circuit.library import CXGate, HGate, SGate, TGate, XGate
+from qiskit.quantum_info import Operator, Statevector, partial_trace
 
 from bell_qiskit import SHOTS, build_bell_circuit, simulate
 from experiments import circuits, trace
@@ -49,3 +50,22 @@ class LessonTests(unittest.TestCase):
             self.assertEqual(sum(counts.values()), SHOTS)
             self.assertEqual(counts["01"] + counts["10"], 0)
             self.assertAlmostEqual(counts["00"] / SHOTS, 0.5, delta=0.10)
+
+
+    def test_gate_matrices_and_wire_order(self):
+        for gate in (XGate(), HGate(), SGate(), TGate(), CXGate()):
+            with self.subTest(gate=gate.name):
+                matrix = Operator(gate).data
+                np.testing.assert_allclose(
+                    matrix.conj().T @ matrix, np.eye(len(matrix)), atol=1e-12
+                )
+        np.testing.assert_array_equal(Operator(CXGate()).data, np.eye(4)[[0, 3, 2, 1]])
+
+    def test_bell_marginals_and_live_change(self):
+        circuit = dict(circuits())["Bell"]
+        state = Statevector.from_instruction(circuit)
+        for wire in (0, 1):
+            np.testing.assert_allclose(partial_trace(state, [wire]).data, np.eye(2) / 2)
+        circuit.x(1)
+        changed = Statevector.from_instruction(circuit)
+        np.testing.assert_allclose(changed.probabilities(), [0, 0.5, 0.5, 0])
