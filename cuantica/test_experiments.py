@@ -9,7 +9,7 @@ import numpy as np
 from qiskit.circuit.library import CXGate, HGate, SGate, TGate, XGate
 from qiskit.quantum_info import Operator, Statevector, partial_trace
 
-from bell_qiskit import SHOTS, build_bell_circuit, simulate
+from bell_qiskit import SHOTS, build_bell_circuit, simulate, validate
 from experiments import circuits, trace
 
 
@@ -49,8 +49,7 @@ class LessonTests(unittest.TestCase):
         for counts in (archive["counts"], simulate(build_bell_circuit())):
             self.assertEqual(sum(counts.values()), SHOTS)
             self.assertEqual(counts["01"] + counts["10"], 0)
-            self.assertAlmostEqual(counts["00"] / SHOTS, 0.5, delta=0.10)
-
+            validate(counts)
 
     def test_gate_matrices_and_wire_order(self):
         for gate in (XGate(), HGate(), SGate(), TGate(), CXGate()):
