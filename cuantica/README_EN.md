@@ -4,6 +4,8 @@
 
 This experiment prepares the entangled $\lvert\Phi^+\rangle$ state and measures both qubits 1024 times on **AerSimulator**. Python runs the demo on the host CPU, separately from the classical Excel simulator.
 
+[Foundations](guides/theory_EN.md) · [Hardware](guides/hardware_EN.md) · [Protocol and results](guides/protocol_EN.md) · [CPU/QPU architecture](guides/architecture_EN.md)
+
 ## 1 · Before measuring
 
 **Prediction.** Prepare two quantum coins by applying H to each qubit. If the first readout is 0, can you predict the second? Try the same question with the Bell circuit in the measurement section.

@@ -4,6 +4,8 @@
 
 Este experimento prepara el estado entrelazado $\lvert\Phi^+\rangle$ y mide ambos qubits 1024 veces en **AerSimulator**. Python ejecuta la demo en la CPU del equipo, por separado del simulador clásico de Excel.
 
+[Fundamentos](guides/theory.md) · [Hardware](guides/hardware.md) · [Protocolo y resultados](guides/protocol.md) · [Arquitectura CPU/QPU](guides/architecture.md)
+
 ## 1 · Antes de medir
 
 **Predicción.** Prepará dos monedas cuánticas con una puerta H en cada qubit. Si la primera lectura da 0, ¿podés anticipar la segunda? Volvé a preguntártelo con el circuito de Bell de la sección de medición.
