@@ -417,9 +417,16 @@ iframe {
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
   max-width: 215px;
   border-radius: 18px;
   margin-bottom: 18px;
+}
+#equipo #karen > img,
+#topicList img[src="media/karen.jpg"],
+.by img[src="media/karen.jpg"] {
+  object-position: 75% center;
 }
 #equipo article h3 {
   margin: 10px 0 15px;
