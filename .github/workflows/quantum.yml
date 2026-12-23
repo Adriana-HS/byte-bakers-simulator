@@ -1,0 +1,48 @@
+name: Bell lab
+
+on:
+  pull_request:
+    paths:
+      - "cuantica/**"
+      - ".github/workflows/quantum.yml"
+  push:
+    branches: [develop, main]
+    paths:
+      - "cuantica/**"
+      - ".github/workflows/quantum.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MPLBACKEND: Agg
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: cuantica/requirements.txt
+      - run: python -m pip install -r cuantica/requirements.txt
+      - name: Verify gates, the missing-CNOT control and the sampled distribution
+        run: python -B -m unittest discover -s cuantica -v
+      - name: Generate evidence without overwriting the archived run
+        run: |
+          python -B cuantica/bell_qiskit.py --output-dir evidence
+          python -B cuantica/experiments.py > evidence/traces.txt
+          python -B cuantica/basis_lab.py --loss 0 > evidence/coherent.json
+          python -B cuantica/basis_lab.py --loss 1 > evidence/dephased.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bell-lab-${{ github.run_id }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 14
