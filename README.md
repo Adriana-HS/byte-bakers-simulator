@@ -8,11 +8,11 @@
 
 [Portal](https://adriana-hs.github.io/byte-bakers-simulator/) · [Descargar Excel](https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm) · [Videos](https://adriana-hs.github.io/byte-bakers-simulator/#capsulas) · [Laboratorio cuántico con Qiskit](cuantica/README.md)
 
-El libro publicado está en `main`. El recorrido usa la interfaz de `develop`. Puedes ver por separado las propuestas del [laboratorio ampliado](https://github.com/Adriana-HS/byte-bakers-simulator/pull/158) y del [portal guiado](https://github.com/Adriana-HS/byte-bakers-simulator/pull/159).
+Explora el [laboratorio cuántico interactivo](https://adriana-hs.github.io/byte-bakers-simulator/lab.html) en el navegador o ejecuta los experimentos de Qiskit en tu equipo. El simulador de Excel conserva el [libro verificado de v2.0.0](https://github.com/Adriana-HS/byte-bakers-simulator/releases/tag/v2.0.0).
 
 ## ¿Dónde va el bit que sobra?
 
-![Byte, la mascota de pan, muestra los ocho ceros de AX y las banderas de acarreo y cero activas.](assets/byte-carry.svg)
+![Byte, la mascota de pan, muestra los ocho ceros de AX y las banderas de acarreo y cero activas.](docs/media/byte-carry.svg)
 
 Con el [simulador integrado](#1-descarga-y-ejecución) listo, pega estas tres líneas en **Programs → ASM** y pulsa **Compile & Load**.
 
@@ -81,7 +81,7 @@ Tablero Kanban: [GitHub Projects](https://github.com/users/Adriana-HS/projects/4
 3. Ejecuta `InstallCppEditor` si el libro todavía muestra los botones antiguos de Programs o quieres instalar el editor C++. Esta macro también reconstruye el catálogo actual. `BuildISASheet` actualiza la tabla de consulta de ISA y señales.
 4. En **Programs**, elige **Example - Multiply**, pulsa **Open** y después **Compile & Load**. Ve a **Simulator** y pulsa **Run** o **Step**. Al llegar a `HLT`, `DX` y `M[080h]` contienen `23h`, es decir, 35.
 
-Consulta [Releases](https://github.com/Adriana-HS/byte-bakers-simulator/releases) para descargar una versión etiquetada.
+Para consultar los cambios de cada versión, abre el [historial](CHANGELOG.md). Consulta [Releases](https://github.com/Adriana-HS/byte-bakers-simulator/releases) para descargar una versión etiquetada.
 
 ## 2. Arquitectura del CPU
 

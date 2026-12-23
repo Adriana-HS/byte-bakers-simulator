@@ -18,6 +18,7 @@
       <aside>
         <small>MANUAL TÉCNICO</small>
         <nav>
+          <a href="#carry">Acarreo en 8 bits</a>
           <a href="#intro0">Equipo</a><a href="#s1">1. Descarga y ejecución</a
           ><a href="#s2">2. Arquitectura del CPU</a><a href="#s3">3. Conjunto de instrucciones (ISA)</a
           ><a href="#s4">4. Formato de instrucción</a
@@ -35,12 +36,21 @@
       <article>
         <h1>Byte Bakers — Simulador Avanzado de Computadora</h1>
         <p align="center">
-          <img src="media/wordmark.png" alt="Byte Bakers" width="520" />
+          <img src="media/wordmark.png" alt="Byte Bakers" width="340" />
         </p>
 
-        <blockquote>
-          <p>🇬🇧 <a href="manual-en.html">English version</a></p>
-        </blockquote>
+        <p><strong>Español</strong> · <a href="manual-en.html">English</a></p>
+        <p><a href="index.html">Portal</a> · <a href="https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm">Descargar Excel</a> · <a href="index.html#capsulas">Videos</a> · <a href="bell.html">Laboratorio cuántico con Qiskit</a></p>
+        <p>Explora el <a href="lab.html">laboratorio cuántico interactivo</a> en el navegador o ejecuta los experimentos de Qiskit en tu equipo. El simulador de Excel conserva el <a href="https://github.com/Adriana-HS/byte-bakers-simulator/releases/tag/v2.0.0">libro verificado de v2.0.0</a>.</p>
+        <h2 id="carry">¿Dónde va el bit que sobra?</h2>
+        <p><img src="media/byte-carry.svg" alt="Byte, la mascota de pan, muestra los ocho ceros de AX y las banderas de acarreo y cero activas." /></p>
+        <p>Con el <a href="#s1">simulador integrado</a> listo, pega estas tres líneas en <strong>Programs → ASM</strong> y pulsa <strong>Compile &amp; Load</strong>.</p>
+        <pre><code class="language-asm">MOV AX, 0xFF
+ADD AX, 1
+HLT
+</code></pre>
+        <p>En <strong>Simulator</strong>, pulsa <strong>Step</strong> hasta completar cada instrucción. Tras <code>MOV</code>, AX vale <code>FFh</code> (255). Al sumar uno, el resultado necesita nueve bits. AX conserva los ocho inferiores (<code>00h</code>), el acarreo activa <code>CF</code> y el resultado cero activa <code>ZF</code>. Comprueba ambas banderas antes de <code>HLT</code>.</p>
+        <p><strong>Recorrido por el hardware</strong> · <a href="#s2">Arquitectura del CPU</a> → <a href="#s5">Buses del sistema y buffers tri-estado</a> → <a href="#s8">Mapa de memoria</a> → <a href="#s11">Entrada/Salida: teclado y LCD 8x1</a></p>
         <p>
           Simulador de una computadora de 8 bits construido en <strong>Excel + VBA</strong>: CPU con 4
           registros de propósito general, buses del sistema con <strong>buffers tri-estado</strong> y
@@ -67,7 +77,7 @@
             </thead>
             <tbody>
               <tr>
-                <td><strong>Adriana</strong></td>
+                <td><a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/src/modControlUnit.bas"><strong>Adriana</strong></a></td>
                 <td>CPU, buses del sistema e integración</td>
                 <td>
                   <code>modConfig</code>, <code>modState</code>, <code>modISA</code>,
@@ -76,7 +86,7 @@
                 </td>
               </tr>
               <tr>
-                <td><strong>Karen</strong></td>
+                <td><a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/src/modMMU.bas"><strong>Karen</strong></a></td>
                 <td>Jerarquía de memoria y herramientas del repositorio</td>
                 <td>
                   <code>modDevTools</code>, <code>modVMem</code>, <code>modMMU</code>,
@@ -84,7 +94,7 @@
                 </td>
               </tr>
               <tr>
-                <td><strong>Misael</strong></td>
+                <td><a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/src/modDashboard.bas"><strong>Misael</strong></a></td>
                 <td>Entrada/Salida, software e interfaz</td>
                 <td>
                   <code>modUI</code>, <code>modDashboard</code>, <code>modKeyboard</code>,
@@ -245,68 +255,16 @@
           <hr />
         </details>
         <h2 id="s1">1. Descarga y ejecución</h2>
-        <p>
-          <strong>Descarga directa.</strong>
-          <a
-            href="https://github.com/Adriana-HS/byte-bakers-simulator/raw/refs/heads/main/excel/ByteBakers.xlsm"
-            >Descargar ByteBakers.xlsm desde main</a
-          >. Abre el archivo en <strong>Microsoft Excel de escritorio para Windows</strong> y habilita
-          las macros del libro. Esta descarga sigue el archivo de la rama <code>main</code>. La
-          <a href="https://github.com/Adriana-HS/byte-bakers-simulator/releases/tag/v1.0.0"
-            >release v1.0.0</a
-          >
-          conserva la entrega del Parcial 2.
-        </p>
-        <p>
-          <strong>Simulador integrado y código fuente.</strong> Las capturas y los recorridos de esta
-          guía muestran la interfaz del final. Para trabajar con los módulos en desarrollo, descarga el
-          <a href="https://github.com/Adriana-HS/byte-bakers-simulator/archive/refs/heads/develop.zip"
-            >proyecto desde develop</a
-          >
-          y extrae la carpeta completa, o clona la rama. Conserva <code>img/manual-</code> junto a
-          <code>src/</code> y <code>programs/</code> para que las herramientas encuentren los módulos y
-          los ejemplos.
-        </p>
-        <p>
-          <img
-            alt="Captura directa de Simulator con el ciclo, los buses y un LOAD en E2"
-            src="img/manual-simulator.png"
-          />
-        </p>
+        <p><strong>Descarga directa.</strong> <a href="https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm">Descargar ByteBakers.xlsm desde main</a>. Abre el archivo en <strong>Microsoft Excel de escritorio para Windows</strong> y habilita las macros solo si confías en el archivo. Esta descarga sigue el archivo de la rama <code>main</code>. La <a href="https://github.com/Adriana-HS/byte-bakers-simulator/releases/tag/v1.0.0">release v1.0.0</a> conserva la entrega del Parcial 2.</p>
+        <p><strong>Simulador integrado y código fuente.</strong> Las capturas y los recorridos de esta guía muestran la interfaz del final. Para trabajar con los módulos en desarrollo, descarga el <a href="https://github.com/Adriana-HS/byte-bakers-simulator/archive/refs/heads/develop.zip">proyecto desde develop</a> y extrae la carpeta completa, o clona la rama. Conserva <code>excel/</code> junto a <code>src/</code> y <code>programs/</code> para que las herramientas encuentren los módulos y los ejemplos.</p>
+        <p><img src="img/manual-simulator.png" alt="Captura directa de Simulator con el ciclo, los buses y un LOAD en E2" /></p>
         <ol>
-          <li>
-            Abre <code>img/manual-ByteBakers.xlsm</code> desde esa carpeta. Usa
-            <strong>Alt + F8</strong> para ejecutar las macros de preparación. Para importar VBA, Excel
-            debe permitir el acceso al modelo de objetos del proyecto VBA. El libro publicado ya incluye
-            sus módulos y se puede usar sin ejecutar <code>ImportModules</code>.
-          </li>
-          <li>
-            Ejecuta <code>ImportModules</code>, <code>InstallMemoryHandlers</code> y
-            <code>BuildDashboard</code>, en ese orden. Así se instala la navegación integrada y se
-            conectan los eventos de selección y edición de RAM.
-          </li>
-          <li>
-            Ejecuta <code>InstallCppEditor</code> si el libro todavía muestra los botones antiguos de
-            Programs o quieres instalar el editor C++. Esta macro también reconstruye el catálogo actual.
-            <code>BuildISASheet</code> actualiza la tabla de consulta de ISA y señales.
-          </li>
-          <li>
-            En <strong>Programs</strong>, elige <strong>Example - Multiply</strong>, pulsa
-            <strong>Open</strong> y después <strong>Compile &amp; Load</strong>. Ve a
-            <strong>Simulator</strong> y pulsa <strong>Run</strong> o <strong>Step</strong>. Al llegar a
-            <code>HLT</code>, <code>DX</code> y <code>M[080h]</code> contienen <code>23h</code>, es
-            decir, 35.
-          </li>
+        <li>Abre <code>excel/ByteBakers.xlsm</code> desde esa carpeta. Usa <strong>Alt + F8</strong> para ejecutar las macros de preparación. Para importar VBA, Excel debe permitir el acceso al modelo de objetos del proyecto VBA. El libro publicado ya incluye sus módulos y se puede usar sin ejecutar <code>ImportModules</code>.</li>
+        <li>Ejecuta <code>ImportModules</code>, <code>InstallMemoryHandlers</code> y <code>BuildDashboard</code>, en ese orden. Así se instala la navegación integrada y se conectan los eventos de selección y edición de RAM.</li>
+        <li>Ejecuta <code>InstallCppEditor</code> si el libro todavía muestra los botones antiguos de Programs o quieres instalar el editor C++. Esta macro también reconstruye el catálogo actual. <code>BuildISASheet</code> actualiza la tabla de consulta de ISA y señales.</li>
+        <li>En <strong>Programs</strong>, elige <strong>Example - Multiply</strong>, pulsa <strong>Open</strong> y después <strong>Compile &amp; Load</strong>. Ve a <strong>Simulator</strong> y pulsa <strong>Run</strong> o <strong>Step</strong>. Al llegar a <code>HLT</code>, <code>DX</code> y <code>M[080h]</code> contienen <code>23h</code>, es decir, 35.</li>
         </ol>
-        <p>
-          Consulta
-          <a href="https://github.com/Adriana-HS/byte-bakers-simulator/releases">Releases</a> para
-          descargar una versión etiquetada. El
-          <a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/137"
-            >portal de la entrega</a
-          >
-          tiene su propio seguimiento.
-        </p>
+        <p>Para consultar los cambios de cada versión, abre el <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/CHANGELOG.md">historial</a>. Consulta <a href="https://github.com/Adriana-HS/byte-bakers-simulator/releases">Releases</a> para descargar una versión etiquetada.</p>
         <h2 id="s2">2. Arquitectura del CPU</h2>
         <p>
           CPU de <strong>8 bits</strong> con un núcleo y memoria principal compartida para instrucciones
@@ -1176,7 +1134,7 @@ Byte 1  [ operand (7–0) ]
             detalle en la cabecera.
           </li>
         </ol>
-        <h3>Leer, inspeccionar y editar RAM</h3>
+        <h3>Seguir LOAD, STORE y un acierto de caché</h3>
         <p>
           Para observar una lectura fría y otra repetida, pega este programa en
           <strong>Programs → ASM</strong> y pulsa <strong>Compile &amp; Load</strong>.
@@ -1196,6 +1154,9 @@ HLT
             verde y RAM queda en reposo. Al terminar, <code>BX</code> y <code>DX</code> contienen
             <code>2Bh</code>.
           </li>
+        </ul>
+        <h3>Leer, inspeccionar y editar RAM</h3>
+        <ul>
           <li>
             En <strong>Virtual memory</strong>, selecciona la etiqueta de una página
             <strong>Present</strong>, por ejemplo P1. Luego abre <strong>Physical RAM</strong> y localiza
@@ -1296,7 +1257,7 @@ HLT
               <tr>
                 <td>
                   <a href="https://github.com/Adriana-HS/byte-bakers-simulator/tree/main/excel/"
-                    ><code>img/manual-</code></a
+                    ><code>excel/</code></a
                   >
                 </td>
                 <td>Libro <code>ByteBakers.xlsm</code>.</td>

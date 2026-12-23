@@ -8,11 +8,11 @@
 
 [Portal](https://adriana-hs.github.io/byte-bakers-simulator/?lang=en) · [Download Excel](https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm) · [Videos](https://adriana-hs.github.io/byte-bakers-simulator/?lang=en#capsulas) · [Quantum lab with Qiskit](cuantica/README_EN.md)
 
-The published workbook is on `main`. This walkthrough uses the `develop` interface. Preview the proposed [extended lab](https://github.com/Adriana-HS/byte-bakers-simulator/pull/158) and [guided portal](https://github.com/Adriana-HS/byte-bakers-simulator/pull/159) separately.
+Explore the [interactive quantum lab](https://adriana-hs.github.io/byte-bakers-simulator/lab.html?lang=en) in your browser or run the Qiskit experiments locally. The Excel simulator uses the verified [v2.0.0 workbook](https://github.com/Adriana-HS/byte-bakers-simulator/releases/tag/v2.0.0).
 
 ## Where does the extra bit go?
 
-![Byte, our bread mascot, shows eight zeros in AX with both the carry and zero flags set.](assets/byte-carry.svg)
+![Byte, our bread mascot, shows eight zeros in AX with both the carry and zero flags set.](docs/media/byte-carry.svg)
 
 After [setting up the integrated simulator](#1-download-and-run), paste these three lines into **Programs → ASM** and select **Compile & Load**.
 
@@ -81,7 +81,7 @@ Kanban board: [GitHub Projects](https://github.com/users/Adriana-HS/projects/4)
 3. Run `InstallCppEditor` if Programs still has the old buttons or you need to install the C++ editor. It also rebuilds the current catalog. Run `BuildISASheet` to update the ISA and signal reference.
 4. In **Programs**, select **Example - Multiply**, click **Open**, and then click **Compile & Load**. Go to **Simulator** and click **Run** or **Step**. When it reaches `HLT`, `DX` and `M[080h]` contain `23h`, or 35.
 
-Use the [Releases page](https://github.com/Adriana-HS/byte-bakers-simulator/releases) to download a tagged version.
+See the [changelog](CHANGELOG.md) for version details. Use the [Releases page](https://github.com/Adriana-HS/byte-bakers-simulator/releases) to download a tagged version.
 
 ## 2. CPU architecture
 
