@@ -1,0 +1,1351 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    Byte Bakers · Technical manual</title
+  ><link rel="stylesheet" href="base.css" /><link rel="stylesheet" href="docs.css" /><link
+    rel="stylesheet"
+    href="companion.css"
+  />
+  <script defer src="companion.js"></script>
+  <body id="top">
+    <header>
+      <div class="wrap">
+        <a class="logo" href="index-en.html"><img src="media/chef.png" alt="" width="42" />Byte Bakers</a
+        ><a class="outline" id="language" href="manual.html">Español</a>
+      </div>
+    </header>
+    <main class="wrap reader">
+      <aside>
+        <small>TECHNICAL MANUAL</small>
+        <nav>
+          <a href="#carry">8-bit carry</a>
+          <a href="#intro0">Team</a><a href="#s1">1. Download and run</a
+          ><a href="#s2">2. CPU architecture</a><a href="#s3">3. Instruction set (ISA)</a
+          ><a href="#s4">4. Instruction format</a><a href="#s5">5. System buses and tri-state buffers</a
+          ><a href="#s6">6. Control word</a><a href="#s7">7. Instruction cycle</a
+          ><a href="#s8">8. Memory map</a><a href="#s9">9. Virtual memory and paging</a
+          ><a href="#s10">10. L1I / L1D / L2 cache hierarchy</a
+          ><a href="#s11">11. Input/Output: keyboard and 8x1 LCD</a
+          ><a href="#s12">12. Assembler, editor and loader</a><a href="#s13">13. User manual</a
+          ><a href="#s14">14. Methodology</a><a href="#s15">15. Repository layout</a
+          ><a href="#s16">16. Contributing</a>
+        </nav>
+        <a class="back" href="index-en.html#manual">← Back to portal</a>
+      </aside>
+      <article>
+        <h1>Byte Bakers — Advanced Computer Simulator</h1>
+        <p align="center">
+          <img src="media/wordmark.png" alt="Byte Bakers" width="340" />
+        </p>
+
+        <p><a href="manual.html">Español</a> · <strong>English</strong></p>
+        <p><a href="index-en.html">Portal</a> · <a href="https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm">Download Excel</a> · <a href="index-en.html#capsulas">Videos</a> · <a href="bell-en.html">Quantum lab with Qiskit</a></p>
+        <p>Explore the <a href="lab.html?lang=en">interactive quantum lab</a> in your browser or run the Qiskit experiments locally. The Excel simulator uses the verified <a href="https://github.com/Adriana-HS/byte-bakers-simulator/releases/tag/v2.0.0">v2.0.0 workbook</a>.</p>
+        <h2 id="carry">Where does the extra bit go?</h2>
+        <p><img src="media/byte-carry.svg" alt="Byte, our bread mascot, shows eight zeros in AX with both the carry and zero flags set." /></p>
+        <p>After <a href="#s1">setting up the integrated simulator</a>, paste these three lines into <strong>Programs → ASM</strong> and select <strong>Compile &amp; Load</strong>.</p>
+        <pre><code class="language-asm">MOV AX, 0xFF
+ADD AX, 1
+HLT
+</code></pre>
+        <p>In <strong>Simulator</strong>, press <strong>Step</strong> until each instruction finishes. After <code>MOV</code>, AX holds <code>FFh</code> (255). Adding one needs nine bits. AX keeps the low eight (<code>00h</code>), the carry sets <code>CF</code> and the zero result sets <code>ZF</code>. Check both flags before <code>HLT</code>.</p>
+        <p><strong>Hardware tour</strong> · <a href="#s2">CPU architecture</a> → <a href="#s5">System buses and tri-state buffers</a> → <a href="#s8">Memory map</a> → <a href="#s11">Input/Output: keyboard and 8x1 LCD</a></p>
+        <p>
+          An 8-bit computer simulator built in <strong>Excel + VBA</strong>: a CPU with 4 general-purpose
+          registers, system buses with <strong>tri-state buffers</strong> and high impedance (High-Z), an
+          animated control word, an <strong>L1I / L1D / L2</strong> cache hierarchy, 512 bytes of
+          <strong>paged virtual memory</strong> on top of 256 bytes of RAM, and memory-mapped peripherals
+          (<strong>keyboard</strong> and <strong>8x1 LCD</strong>).
+        </p>
+        <p>
+          <strong>Course:</strong> Computer Architecture (SIS-131) — Universidad Católica Boliviana "San
+          Pablo", Santa Cruz <strong>Assessment:</strong> Final exam — Simulator and quantum computing
+          project
+        </p>
+        <hr />
+        <h2 id="intro0">Team</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th>Role</th>
+                <th>VBA modules</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/src/modControlUnit.bas"><strong>Adriana</strong></a></td>
+                <td>CPU, system buses and integration</td>
+                <td>
+                  <code>modConfig</code>, <code>modState</code>, <code>modISA</code>,
+                  <code>modCPU</code>, <code>modALU</code>, <code>modBus</code>,
+                  <code>modControlWord</code>, <code>modControlUnit</code>, <code>modPanelCPU</code>
+                </td>
+              </tr>
+              <tr>
+                <td><a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/src/modMMU.bas"><strong>Karen</strong></a></td>
+                <td>Memory hierarchy and repository tooling</td>
+                <td>
+                  <code>modDevTools</code>, <code>modVMem</code>, <code>modMMU</code>,
+                  <code>modMemory</code>, <code>modCache</code>, <code>modPanelMemory</code>
+                </td>
+              </tr>
+              <tr>
+                <td><a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/src/modDashboard.bas"><strong>Misael</strong></a></td>
+                <td>Input/Output, software and user interface</td>
+                <td>
+                  <code>modUI</code>, <code>modDashboard</code>, <code>modKeyboard</code>,
+                  <code>modLCD</code>, <code>modIO</code>, <code>modAssembler</code>,
+                  <code>modLoader</code>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Kanban board: <a href="https://github.com/users/Adriana-HS/projects/4">GitHub Projects</a></p>
+        <hr />
+        <details>
+          <summary>Contributors and issue index</summary>
+          <h2 id="intro1">Contents</h2>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Section</th>
+                  <th>Owner</th>
+                  <th>Task</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1</td>
+                  <td><a href="#s1">Download and run</a></td>
+                  <td>Adriana</td>
+                  <td>
+                    <a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/11">#11</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>2</td>
+                  <td><a href="#s2">CPU architecture</a></td>
+                  <td>Adriana</td>
+                  <td>
+                    <a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/10">#10</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>3</td>
+                  <td><a href="#s3">Instruction set (ISA)</a></td>
+                  <td>Adriana</td>
+                  <td>
+                    <a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/10">#10</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>4</td>
+                  <td><a href="#s4">Instruction format</a></td>
+                  <td>Adriana</td>
+                  <td>
+                    <a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/10">#10</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>5</td>
+                  <td><a href="#s5">System buses and tri-state buffers</a></td>
+                  <td>Adriana</td>
+                  <td>
+                    <a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/10">#10</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>6</td>
+                  <td><a href="#s6">Control word</a></td>
+                  <td>Adriana</td>
+                  <td>
+                    <a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/10">#10</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>7</td>
+                  <td><a href="#s7">Instruction cycle</a></td>
+                  <td>Adriana</td>
+                  <td>
+                    <a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/10">#10</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>8</td>
+                  <td><a href="#s8">Memory map</a></td>
+                  <td>Karen</td>
+                  <td>
+                    <a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/23">#23</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>9</td>
+                  <td><a href="#s9">Virtual memory and paging</a></td>
+                  <td>Karen</td>
+                  <td>
+                    <a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/23">#23</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>10</td>
+                  <td><a href="#s10">L1I / L1D / L2 cache hierarchy</a></td>
+                  <td>Karen</td>
+                  <td>
+                    <a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/23">#23</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>11</td>
+                  <td><a href="#s11">Input/Output: keyboard and 8x1 LCD</a></td>
+                  <td>Misael</td>
+                  <td>
+                    <a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/33">#33</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>12</td>
+                  <td><a href="#s12">Assembler, editor and loader</a></td>
+                  <td>Misael</td>
+                  <td>
+                    <a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/33">#33</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>13</td>
+                  <td><a href="#s13">User manual</a></td>
+                  <td>Adriana</td>
+                  <td>
+                    <a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/127">#127</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>14</td>
+                  <td><a href="#s14">Methodology</a></td>
+                  <td>Misael</td>
+                  <td>
+                    <a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/33">#33</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>15</td>
+                  <td><a href="#s15">Repository layout</a></td>
+                  <td>Adriana</td>
+                  <td><a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/1">#1</a></td>
+                </tr>
+                <tr>
+                  <td>16</td>
+                  <td><a href="#s16">Contributing</a></td>
+                  <td>Karen</td>
+                  <td>
+                    <a href="https://github.com/Adriana-HS/byte-bakers-simulator/issues/12">#12</a>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <hr />
+        </details>
+        <h2 id="s1">1. Download and run</h2>
+        <p><strong>Direct download.</strong> <a href="https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm">Download ByteBakers.xlsm from main</a>. Open it in <strong>Microsoft Excel desktop for Windows</strong> and enable macros only if you trust the file. This link downloads the file on the <code>main</code> branch. <a href="https://github.com/Adriana-HS/byte-bakers-simulator/releases/tag/v1.0.0">Release v1.0.0</a> preserves the second midterm workbook.</p>
+        <p><strong>Integrated Simulator and source code.</strong> This guide's screenshots and walkthroughs show the final project interface. To work with modules in development, <a href="https://github.com/Adriana-HS/byte-bakers-simulator/archive/refs/heads/develop.zip">download the develop source archive</a> and extract the whole folder, or clone the branch. Keep <code>excel/</code> alongside <code>src/</code> and <code>programs/</code> so the workbook tools can find the modules and sample programs.</p>
+        <p><img src="img/manual-simulator.png" alt="Direct Excel capture of the integrated Simulator with the instruction cycle, buses, and LOAD at E2" /></p>
+        <ol>
+        <li>Open <code>excel/ByteBakers.xlsm</code> from that folder. Press <strong>Alt + F8</strong> to run the setup macros. Excel needs VBA project object model access to import VBA. The published workbook already contains its modules and can run without <code>ImportModules</code>.</li>
+        <li>Run <code>ImportModules</code>, <code>InstallMemoryHandlers</code>, and <code>BuildDashboard</code> in that order to install the integrated layout and connect the RAM selection and editing events.</li>
+        <li>Run <code>InstallCppEditor</code> if Programs still has the old buttons or you need to install the C++ editor. It also rebuilds the current catalog. Run <code>BuildISASheet</code> to update the ISA and signal reference.</li>
+        <li>In <strong>Programs</strong>, select <strong>Example - Multiply</strong>, click <strong>Open</strong>, and then click <strong>Compile &amp; Load</strong>. Go to <strong>Simulator</strong> and click <strong>Run</strong> or <strong>Step</strong>. When it reaches <code>HLT</code>, <code>DX</code> and <code>M[080h]</code> contain <code>23h</code>, or 35.</li>
+        </ol>
+        <p>See the <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/CHANGELOG.md">changelog</a> for version details. Use the <a href="https://github.com/Adriana-HS/byte-bakers-simulator/releases">Releases page</a> to download a tagged version.</p>
+        <h2 id="s2">2. CPU architecture</h2>
+        <p>
+          The simulator uses a single-core <strong>8-bit CPU</strong> and shared main memory for
+          instructions and data. <code>AX</code>, <code>BX</code>, <code>CX</code>, and
+          <code>DX</code> hold bytes. <code>PC</code> and <code>MAR</code> hold 9-bit virtual addresses,
+          <code>IR</code> holds the two instruction bytes, <code>MDR</code> holds the transferred byte,
+          and <code>PADDR</code> holds the resolved physical address. <code>TA</code> and
+          <code>TB</code> hold temporary ALU operands.
+        </p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Element</th>
+                <th>What to observe</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Registers and ALU</td>
+                <td>
+                  The result is stored in 8 bits. For example, <code>200 + 100</code> produces
+                  <code>44</code> and sets <code>CF</code>.
+                </td>
+              </tr>
+              <tr>
+                <td><code>ZF</code>, <code>CF</code>, <code>SF</code></td>
+                <td>
+                  <code>ZF</code> marks a zero result, <code>CF</code> records an ADD carry or a SUB/CMP
+                  borrow, and <code>SF</code> copies bit 7. The ISA table shows which operations preserve
+                  <code>CF</code>.
+                </td>
+              </tr>
+              <tr>
+                <td>Control unit</td>
+                <td>The control word selects sources and destinations. The clock counts microsteps.</td>
+              </tr>
+              <tr>
+                <td>Memory</td>
+                <td>
+                  L1I and L1D are separate. L2 and RAM are shared. The MMU translates the address before
+                  the cache lookup.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="s3">3. Instruction set (ISA)</h2>
+        <p>
+          The table lists all <strong>24 valid opcodes</strong>. <code>Z</code>, <code>C</code>, and
+          <code>S</code> show which flags update. The
+          <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/docs/ISA.md"
+            >ISA reference</a
+          >
+          includes assembly syntax, encoded examples, and binary opcodes.
+          <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/src/modISA.bas"
+            >modISA.bas</a
+          >
+          generates the workbook's <strong>ISA</strong> sheet.
+        </p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Opcode</th>
+                <th>Mnemonic</th>
+                <th>Format</th>
+                <th>Flags</th>
+                <th>Operation</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>0x00</code></td>
+                <td><code>NOP</code></td>
+                <td>—</td>
+                <td>—</td>
+                <td>Advances without changing registers or memory.</td>
+              </tr>
+              <tr>
+                <td><code>0x01</code></td>
+                <td><code>MOV</code></td>
+                <td>RI</td>
+                <td>—</td>
+                <td>Loads an immediate.</td>
+              </tr>
+              <tr>
+                <td><code>0x02</code></td>
+                <td><code>MOV</code></td>
+                <td>RR</td>
+                <td>—</td>
+                <td>Copies the source register.</td>
+              </tr>
+              <tr>
+                <td><code>0x03</code></td>
+                <td><code>LOAD</code></td>
+                <td>RM</td>
+                <td>—</td>
+                <td>Reads a byte from a virtual address.</td>
+              </tr>
+              <tr>
+                <td><code>0x04</code></td>
+                <td><code>STORE</code></td>
+                <td>MR</td>
+                <td>—</td>
+                <td>Writes a register to a virtual address.</td>
+              </tr>
+              <tr>
+                <td><code>0x05</code></td>
+                <td><code>ADD</code></td>
+                <td>RR</td>
+                <td>Z C S</td>
+                <td>Adds a register.</td>
+              </tr>
+              <tr>
+                <td><code>0x06</code></td>
+                <td><code>ADD</code></td>
+                <td>RI</td>
+                <td>Z C S</td>
+                <td>Adds an immediate.</td>
+              </tr>
+              <tr>
+                <td><code>0x07</code></td>
+                <td><code>SUB</code></td>
+                <td>RR</td>
+                <td>Z C S</td>
+                <td>Subtracts a register.</td>
+              </tr>
+              <tr>
+                <td><code>0x08</code></td>
+                <td><code>SUB</code></td>
+                <td>RI</td>
+                <td>Z C S</td>
+                <td>Subtracts an immediate.</td>
+              </tr>
+              <tr>
+                <td><code>0x09</code></td>
+                <td><code>INC</code></td>
+                <td>R</td>
+                <td>Z S</td>
+                <td>Increments the register.</td>
+              </tr>
+              <tr>
+                <td><code>0x0A</code></td>
+                <td><code>DEC</code></td>
+                <td>R</td>
+                <td>Z S</td>
+                <td>Decrements the register.</td>
+              </tr>
+              <tr>
+                <td><code>0x0B</code></td>
+                <td><code>CMP</code></td>
+                <td>RR</td>
+                <td>Z C S</td>
+                <td>Compares against a register and updates FLAGS.</td>
+              </tr>
+              <tr>
+                <td><code>0x0C</code></td>
+                <td><code>CMP</code></td>
+                <td>RI</td>
+                <td>Z C S</td>
+                <td>Compares against an immediate and updates FLAGS.</td>
+              </tr>
+              <tr>
+                <td><code>0x0D</code></td>
+                <td><code>AND</code></td>
+                <td>RR</td>
+                <td>Z S</td>
+                <td>Applies bitwise AND.</td>
+              </tr>
+              <tr>
+                <td><code>0x0E</code></td>
+                <td><code>OR</code></td>
+                <td>RR</td>
+                <td>Z S</td>
+                <td>Applies bitwise OR.</td>
+              </tr>
+              <tr>
+                <td><code>0x0F</code></td>
+                <td><code>XOR</code></td>
+                <td>RR</td>
+                <td>Z S</td>
+                <td>Applies bitwise XOR.</td>
+              </tr>
+              <tr>
+                <td><code>0x10</code></td>
+                <td><code>JMP</code></td>
+                <td>A</td>
+                <td>—</td>
+                <td>Jumps unconditionally.</td>
+              </tr>
+              <tr>
+                <td><code>0x11</code></td>
+                <td><code>JZ</code></td>
+                <td>A</td>
+                <td>—</td>
+                <td>Jumps if ZF = 1.</td>
+              </tr>
+              <tr>
+                <td><code>0x12</code></td>
+                <td><code>JNZ</code></td>
+                <td>A</td>
+                <td>—</td>
+                <td>Jumps if ZF = 0.</td>
+              </tr>
+              <tr>
+                <td><code>0x13</code></td>
+                <td><code>JC</code></td>
+                <td>A</td>
+                <td>—</td>
+                <td>Jumps if CF = 1.</td>
+              </tr>
+              <tr>
+                <td><code>0x14</code></td>
+                <td><code>JS</code></td>
+                <td>A</td>
+                <td>—</td>
+                <td>Jumps if SF = 1.</td>
+              </tr>
+              <tr>
+                <td><code>0x15</code></td>
+                <td><code>IN</code></td>
+                <td>RK</td>
+                <td>—</td>
+                <td>Reads the keyboard queue.</td>
+              </tr>
+              <tr>
+                <td><code>0x16</code></td>
+                <td><code>OUT</code></td>
+                <td>LR</td>
+                <td>—</td>
+                <td>Sends a byte to the LCD.</td>
+              </tr>
+              <tr>
+                <td><code>0x1F</code></td>
+                <td><code>HLT</code></td>
+                <td>—</td>
+                <td>—</td>
+                <td>Halts execution.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <strong>Operands.</strong> R = register, RR = two registers, RI = register and immediate, RM =
+          register and memory, MR = memory and register, A = address, RK = register and keyboard, LR =
+          LCD and register. <code>LOAD</code>, <code>STORE</code>, and jumps use direct addresses. Labels
+          can represent those addresses where the assembler supports them.
+        </p>
+        <h2 id="s4">4. Instruction format</h2>
+        <p>Each instruction is two bytes long. The PC advances once for each byte read.</p>
+        <pre><code class="language-text">Byte 0  [ opcode (7–3) | reg (2–1) | A8 (0) ]
+Byte 1  [ operand (7–0) ]
+</code></pre>
+        <ul>
+          <li>
+            <code>reg</code> selects <code>AX=0</code>, <code>BX=1</code>, <code>CX=2</code>, or
+            <code>DX=3</code>. For <code>STORE</code> and <code>OUT</code>, this field selects the source
+            register.
+          </li>
+          <li>
+            In an address format, <code>VA = 256 × A8 + operand</code>. In RI, <code>operand</code> is an
+            immediate from 0 to 255. In RR, its two low bits select the source register.
+          </li>
+          <li>
+            <code>LOAD BX, [0x1A5]</code> uses opcode <code>03h</code>, register <code>01b</code>, and
+            <code>A8=1</code>. The high byte is <code>1Bh</code>, the low byte is <code>A5h</code>, and
+            IR holds <code>1BA5h</code>.
+          </li>
+        </ul>
+        <h2 id="s5">5. System buses and tri-state buffers</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Lane</th>
+                <th style="text-align: right">Width</th>
+                <th>Route</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>INT_ADDR</code></td>
+                <td style="text-align: right">9 bits</td>
+                <td>PC or IR address field → MAR/PC. Carries virtual addresses.</td>
+              </tr>
+              <tr>
+                <td><code>ADDR</code></td>
+                <td style="text-align: right">8 bits</td>
+                <td>
+                  PADDR at the MMU output → cache, RAM, or I/O. The physical address goes outward for
+                  both LOAD and STORE.
+                </td>
+              </tr>
+              <tr>
+                <td><code>INT_DATA</code></td>
+                <td style="text-align: right">8 bits</td>
+                <td>Registers, immediate operand, or ALU result ↔ registers and MDR.</td>
+              </tr>
+              <tr>
+                <td><code>DATA</code></td>
+                <td style="text-align: right">8 bits</td>
+                <td>
+                  Memory → MDR for LOAD, MDR → memory for STORE. For I/O it connects the keyboard and LCD
+                  to the data path.
+                </td>
+              </tr>
+              <tr>
+                <td>Control</td>
+                <td style="text-align: right">27 bits + CLK</td>
+                <td>Enables drivers, receivers, memory access, and I/O.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          The internal and external data lanes show the same logical data-bus state, selected by
+          <code>Bus.Internal</code>. An undriven lane is <strong>High-Z</strong>. A driver can carry
+          <code>00h</code> as a valid value. The validator detects simultaneous drivers of the same
+          class. <strong>Bus collision demo</strong> in Simulator and <strong>FORCE COLLISION</strong> in
+          ISA demonstrate contention with AX and BX.
+        </p>
+        <p>
+          In the map, the amber <strong>ADDR</strong> label shows the physical address, and the coral
+          <strong>DATA</strong> label shows the byte and direction of travel. Follow the thin arrows of
+          the same color to see which route is active in that microstep.
+        </p>
+        <div class="diagram">
+          <a href="media/manual-en-1.svg" target="_blank"
+            ><img alt="Flow diagram 1" src="media/manual-en-1.svg" /></a
+          ><a href="media/manual-en-1.svg" target="_blank">Open diagram ↗</a>
+        </div>
+
+        <h2 id="s6">6. Control word</h2>
+        <p>
+          Each signal occupies one bit. If <code>bᵢ</code> is 1 when a signal is active, the word is
+          <code>CW = Σ (bᵢ × 2ⁱ)</code> for <code>i</code> from 0 to 26. VBA tests an individual bit with
+          <code>(CW And 2^i) &lt;&gt; 0</code>. CLK is a separate pulse. The
+          <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/src/modControlWord.bas"
+            >control-word module</a
+          >
+          generates the table in <strong>ISA</strong>.
+        </p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th style="text-align: right">Bit</th>
+                <th>Signal</th>
+                <th>Mask</th>
+                <th>Action when set</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="text-align: right">0</td>
+                <td><code>En_PC</code></td>
+                <td><code>0x0000001</code></td>
+                <td>PC drives <code>INT_ADDR</code>.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">1</td>
+                <td><code>Ld_PC</code></td>
+                <td><code>0x0000002</code></td>
+                <td>Loads PC from <code>INT_ADDR</code>.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">2</td>
+                <td><code>Inc_PC</code></td>
+                <td><code>0x0000004</code></td>
+                <td>Advances PC by one byte.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">3</td>
+                <td><code>Ld_MAR</code></td>
+                <td><code>0x0000008</code></td>
+                <td>Loads MAR from <code>INT_ADDR</code>.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">4</td>
+                <td><code>Ld_MDR</code></td>
+                <td><code>0x0000010</code></td>
+                <td>Loads MDR from the data bus.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">5</td>
+                <td><code>En_MDR</code></td>
+                <td><code>0x0000020</code></td>
+                <td>MDR drives the data bus.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">6</td>
+                <td><code>Ld_IR</code></td>
+                <td><code>0x0000040</code></td>
+                <td>Loads the relevant byte of IR.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">7</td>
+                <td><code>En_IR_A</code></td>
+                <td><code>0x0000080</code></td>
+                <td>The IR address field drives <code>INT_ADDR</code>.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">8</td>
+                <td><code>En_AX</code></td>
+                <td><code>0x0000100</code></td>
+                <td>AX drives data.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">9</td>
+                <td><code>En_BX</code></td>
+                <td><code>0x0000200</code></td>
+                <td>BX drives data.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">10</td>
+                <td><code>En_CX</code></td>
+                <td><code>0x0000400</code></td>
+                <td>CX drives data.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">11</td>
+                <td><code>En_DX</code></td>
+                <td><code>0x0000800</code></td>
+                <td>DX drives data.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">12</td>
+                <td><code>Ld_AX</code></td>
+                <td><code>0x0001000</code></td>
+                <td>Loads AX from the data bus.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">13</td>
+                <td><code>Ld_BX</code></td>
+                <td><code>0x0002000</code></td>
+                <td>Loads BX from the data bus.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">14</td>
+                <td><code>Ld_CX</code></td>
+                <td><code>0x0004000</code></td>
+                <td>Loads CX from the data bus.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">15</td>
+                <td><code>Ld_DX</code></td>
+                <td><code>0x0008000</code></td>
+                <td>Loads DX from the data bus.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">16</td>
+                <td><code>Ld_TA</code></td>
+                <td><code>0x0010000</code></td>
+                <td>Loads ALU temporary operand A.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">17</td>
+                <td><code>Ld_TB</code></td>
+                <td><code>0x0020000</code></td>
+                <td>Loads ALU temporary operand B.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">18</td>
+                <td><code>En_ALU</code></td>
+                <td><code>0x0040000</code></td>
+                <td>The ALU result drives data.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">19</td>
+                <td><code>Ld_FLAGS</code></td>
+                <td><code>0x0080000</code></td>
+                <td>Updates the applicable flags from the ALU.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">20</td>
+                <td><code>Mem_R</code></td>
+                <td><code>0x0100000</code></td>
+                <td>Enables a memory read.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">21</td>
+                <td><code>Mem_W</code></td>
+                <td><code>0x0200000</code></td>
+                <td>Enables a memory write.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">22</td>
+                <td><code>IO_R</code></td>
+                <td><code>0x0400000</code></td>
+                <td>Enables an I/O read.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">23</td>
+                <td><code>IO_W</code></td>
+                <td><code>0x0800000</code></td>
+                <td>Enables an I/O write.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">24</td>
+                <td><code>En_KBD</code></td>
+                <td><code>0x1000000</code></td>
+                <td>The keyboard drives data.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">25</td>
+                <td><code>Ld_LCD</code></td>
+                <td><code>0x2000000</code></td>
+                <td>The LCD latches the byte.</td>
+              </tr>
+              <tr>
+                <td style="text-align: right">26</td>
+                <td><code>En_IR_D</code></td>
+                <td><code>0x4000000</code></td>
+                <td>The IR immediate field drives data.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          For a <code>LOAD AX, [0x025]</code> trace, F1 activates
+          <code>En_PC + Ld_MAR</code> (<code>0x0000009</code>). E2 reads through
+          <code>Mem_R + Ld_MDR</code> (<code>0x0100010</code>), then E3 writes AX through
+          <code>En_MDR + Ld_AX</code> (<code>0x0001020</code>). Compare the active bits in
+          <strong>Simulator</strong> with the corresponding rows in <strong>Log</strong>.
+        </p>
+        <h2 id="s7">7. Instruction cycle</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Phase</th>
+                <th>What happens</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>FETCH</strong></td>
+                <td>
+                  F1 drives PC into MAR, F2 reads the high byte into MDR, F3 latches it into IR and
+                  increments PC, F4 drives PC into MAR again, and F5 reads the low byte into MDR.
+                  Instruction reads use L1I.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>DECODE</strong></td>
+                <td>
+                  F6 copies the low byte from MDR into IR, increments PC, and validates and decodes the
+                  instruction. An invalid opcode stops execution and reports the fault.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>EXECUTE</strong></td>
+                <td>
+                  The microsteps depend on the operation. For ADD, the ALU receives its operands in
+                  TA/TB. For LOAD or STORE, MAR takes the effective virtual address, and the MMU
+                  translates it.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>STORE</strong></td>
+                <td><code>STORE</code> writes MDR to the translated memory destination.</td>
+              </tr>
+              <tr>
+                <td><strong>WRITEBACK</strong></td>
+                <td>
+                  A general-purpose register captures a result. For LOAD, MDR drives the destination
+                  register. CMP updates FLAGS and stays in <strong>EXECUTE</strong>.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="diagram">
+          <a href="media/manual-en-2.svg" target="_blank"
+            ><img alt="Flow diagram 2" src="media/manual-en-2.svg" /></a
+          ><a href="media/manual-en-2.svg" target="_blank">Open diagram ↗</a>
+        </div>
+
+        <p>
+          Use <strong>Step</strong> to advance one microstep. Read the active phase, the description of
+          the current transfer, and the <strong>ASM</strong> line together. A taken jump moves the source
+          indicator to the instruction at the target address when the next fetch starts.
+          <strong>Log</strong> preserves execution order even when the source line number goes backward.
+        </p>
+        <h2 id="s8">8. Memory map</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Range</th>
+                <th style="text-align: right">Capacity</th>
+                <th>Use</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Virtual <code>000h–1FFh</code></td>
+                <td style="text-align: right">512 B</td>
+                <td>16 pages of 32 B. Programs and instructions use virtual addresses.</td>
+              </tr>
+              <tr>
+                <td>Physical <code>00h–FFh</code></td>
+                <td style="text-align: right">256 B</td>
+                <td>8 frames of 32 B. F0–F6 can hold ordinary pages. F7 is reserved for mapped I/O.</td>
+              </tr>
+              <tr>
+                <td>Virtual <code>1E0h–1FFh</code> → physical <code>E0h–FFh</code></td>
+                <td style="text-align: right">32 B</td>
+                <td>P15 → F7, pinned and uncached.</td>
+              </tr>
+              <tr>
+                <td>Physical <code>E0h–E3h</code></td>
+                <td style="text-align: right">4 B</td>
+                <td>Device status and data registers.</td>
+              </tr>
+              <tr>
+                <td>Physical <code>F0h–F7h</code></td>
+                <td style="text-align: right">8 B</td>
+                <td>Keyboard buffer.</td>
+              </tr>
+              <tr>
+                <td>Physical <code>F8h–FFh</code></td>
+                <td style="text-align: right">8 B</td>
+                <td>Eight LCD cells.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          For <code>VA=025h</code>, <code>page=1</code> and <code>offset=05h</code>. If P1 is in F2,
+          <code>PA=2×32+5=45h</code>. <strong>Virtual memory</strong> shows the mapping.
+          <strong>Physical RAM</strong> shows the actual bytes. The same virtual address can map to a
+          different physical address if the page moves.
+        </p>
+        <h2 id="s9">9. Virtual memory and paging</h2>
+        <p>
+          The MMU finds <code>page = VA \ 32</code> and <code>offset = VA And 31</code>. The page table
+          stores <strong>Present</strong>, <strong>Frame</strong>, <strong>Dirty</strong>, and
+          <strong>Ref</strong>. <strong>Present</strong> marks a resident page.
+          <strong>Dirty</strong> marks a modified resident page. <strong>Ref</strong> records whether the
+          resident page has been accessed. On a page fault, the simulator loads the page from swap into a
+          free frame or evicts a page. A dirty victim is written to swap before its frame is reused.
+        </p>
+        <div class="diagram">
+          <a href="media/manual-en-3.svg" target="_blank"
+            ><img alt="Flow diagram 3" src="media/manual-en-3.svg" /></a
+          ><a href="media/manual-en-3.svg" target="_blank">Open diagram ↗</a>
+        </div>
+
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Policy</th>
+                <th>Victim when ordinary frames are full</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>FIFO</strong></td>
+                <td>
+                  The page that has occupied its frame the longest. A read does not change the load
+                  order.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>LRU</strong></td>
+                <td>
+                  The page whose most recent access happened earliest. A read of that page updates its
+                  recency.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <strong>Trace a dirty page.</strong> Starting with a cleared simulator, select
+          <strong>FIFO</strong> in <strong>Simulator</strong>, open
+          <strong>Example - Page faults</strong> in <strong>Programs</strong>, and click
+          <strong>Compile &amp; Load</strong>. Step through <code>STORE [0x0A5], AX</code>. P5 holds
+          <code>2Bh</code> at offset <code>05h</code> in RAM and shows <strong>Dirty</strong>. The reads
+          of other pages fill the ordinary frames and evict P5. In <strong>VMem / swap</strong>, check
+          that <code>0A5h</code> now contains <code>2Bh</code>. The final
+          <code>LOAD DX, [0x0A5]</code> reloads P5 and gives <code>DX=2Bh</code>.
+        </p>
+        <p>
+          <img
+            alt="Excel capture of the virtual memory grid and swap status"
+            src="img/manual-virtual-memory.png"
+          />
+        </p>
+        <p>
+          <em
+            >This capture shows the separate FIFO/LRU comparison. P7 occupies frame F0, so virtual
+            address <code>0E5h</code> translates to physical address <code>05h</code>.</em
+          >
+        </p>
+        <h2 id="s10">10. L1I / L1D / L2 cache hierarchy</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Level</th>
+                <th style="text-align: right">Capacity</th>
+                <th>Path</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>L1I</strong></td>
+                <td style="text-align: right">8 B</td>
+                <td>Instruction bytes from Fetch.</td>
+              </tr>
+              <tr>
+                <td><strong>L1D</strong></td>
+                <td style="text-align: right">8 B</td>
+                <td>Data reads and writes.</td>
+              </tr>
+              <tr>
+                <td><strong>L2</strong></td>
+                <td style="text-align: right">32 B</td>
+                <td>Shared by instruction and data paths, with four lines of 8 B.</td>
+              </tr>
+              <tr>
+                <td><strong>RAM</strong></td>
+                <td style="text-align: right">256 B</td>
+                <td>Supplies the requested block after misses in L1 and L2.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          A read looks in its L1 first, then L2, then RAM. <strong>HIT</strong> means the level supplied
+          the requested byte. <strong>MISS</strong> means the lookup continues.
+          <code>STORE</code> updates RAM using write-through and updates matching cached lines. A write
+          miss leaves the missing line unallocated. Mapped I/O bypasses the caches.
+        </p>
+        <p>
+          <img alt="Excel capture of L1I, L1D, L2, and access statistics" src="img/manual-cache.png" />
+        </p>
+        <p>
+          <em
+            >The cache section shows line data, tags, and access counts. The path at the top shows the
+            current transaction.</em
+          >
+        </p>
+        <h2 id="s11">11. Input/Output: keyboard and 8x1 LCD</h2>
+        <p>
+          The keyboard holds up to 8 bytes. <strong>IN</strong> consumes the next byte, or returns
+          <code>00h</code> if the queue is empty. <strong>OUT</strong> sends the selected register to the
+          eight-character LCD. The dashboard shows the pending keyboard bytes and the current LCD
+          contents.
+        </p>
+        <p>
+          For <strong>Example - Keyboard echo</strong>, load the program from the catalog and enter
+          <code>BYTEBAKE</code> using the keyboard control in <strong>Simulator</strong>. Click
+          <strong>Run</strong> or step through <code>IN AX, [KBD]</code>, <code>CMP AX, 0</code>,
+          <code>JZ</code>, then <code>OUT [LCD], AX</code>. The jump keeps waiting when there is no byte.
+          Each accepted byte moves to the LCD, until it displays <code>BYTEBAKE</code>.
+          <strong>POP</strong> removes the next queued byte and <strong>CLEAR</strong> empties the
+          keyboard queue.
+        </p>
+        <h2 id="s12">12. Assembler, editor and loader</h2>
+        <p>
+          Use <strong>Programs</strong> to select a catalog example or edit a program. Choose
+          <strong>Open</strong> to load the selection into the editor, <strong>New</strong> to clear it,
+          <strong>Save</strong> to keep an entry, and <strong>Delete saved</strong> to remove a selected
+          saved entry after confirmation. Saved catalog entries retain the ASM source. Save the workbook
+          to keep them across sessions. The two-pass assembler resolves labels and generates machine
+          code. It accepts comments after <code>;</code> and constants in decimal or with the
+          <code>0x</code> prefix.
+        </p>
+        <p>
+          In <strong>ASM</strong> mode, <strong>Compile &amp; Load</strong> assembles the editor. In
+          <strong>C++</strong> mode, the translated ASM appears alongside the source.
+          <strong>Compile &amp; Load</strong> validates the source, produces the simulator's ASM, then
+          loads the bytes into VMem at <code>000h</code> after successful assembly. If compilation fails,
+          the error stays in <strong>Programs</strong> and the previously loaded program is preserved.
+          The supported <code>int main()</code> mode needs <code>gcc.exe</code> with C++ support
+          available through Windows <code>PATH</code>. It handles signed integers in two's complement,
+          integer division, and <code>float</code> values representable in exact quarters. The
+          <code>uint8_t</code> fragment mode uses the workbook translator.
+        </p>
+        <pre><code class="language-cpp">int main() {
+    int a = 9;
+    int c = 46;
+    int b = a + c;
+}
+</code></pre>
+        <p>
+          Paste the example in <strong>C++</strong>, click <strong>Compile &amp; Load</strong>, and run
+          it to <code>HLT</code>. Its generated ASM stores <code>55</code> (<code>37h</code>) in
+          <code>CX</code>. Click <strong>Step</strong> to relate the current ASM instruction to its
+          microsteps.
+        </p>
+        <p>
+          For MSYS2 UCRT64, the workbook also looks for GCC in
+          <code>%SystemDrive%\msys64\ucrt64\bin</code>.
+        </p>
+        <p>
+          <img
+            alt="Direct Excel capture showing the C++ example and the ASM generated by Compile &amp; Load"
+            src="img/manual-programs.jpg"
+          />
+        </p>
+        <h2 id="s13">13. User manual</h2>
+        <h3>Simulator</h3>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Control or area</th>
+                <th>Use it to</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Step</strong>, <strong>Run</strong>, <strong>Pause</strong></td>
+                <td>
+                  Advance one microstep, continue execution, or stop the running clock so you can inspect
+                  or edit memory.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Reset</strong></td>
+                <td>
+                  Restart the current program. It clears RAM and the log, and keeps the loaded virtual
+                  program and selected replacement policy.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Demo</strong></td>
+                <td>Animate PC → MAR, memory → MDR, and MDR → IR.</td>
+              </tr>
+              <tr>
+                <td><strong>Instruction cycle</strong> and <strong>ASM</strong></td>
+                <td>
+                  Identify the current microstep, the active source instruction, and the data transfer.
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>Buses</strong>, <strong>MMU / Memory</strong>, <strong>Control word</strong>
+                </td>
+                <td>Follow address and data paths separately and identify enabled signals.</td>
+              </tr>
+              <tr>
+                <td><strong>Keyboard</strong> and <strong>LCD</strong></td>
+                <td>Queue input bytes and observe the characters sent to the display.</td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>Processor</strong>, <strong>Cache lines</strong>,
+                  <strong>Physical RAM</strong>, <strong>Virtual memory</strong>,
+                  <strong>Input / Output</strong>
+                </td>
+                <td>Jump between sections of the integrated Simulator.</td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>Slow</strong>, <strong>Normal</strong>, <strong>Fast</strong>,
+                  <strong>Instant</strong>, <strong>Present</strong>
+                </td>
+                <td>Set the animation speed or use the full-screen presentation view.</td>
+              </tr>
+              <tr>
+                <td><strong>Log</strong>, <strong>ISA</strong>, <strong>Programs</strong></td>
+                <td>Open the execution history, instruction reference, or program editor.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Trace LOAD, STORE and a cache hit</h3>
+        <ol>
+          <li>
+            In <strong>Programs</strong>, select <strong>ASM</strong> and paste this example. Click
+            <strong>Compile &amp; Load</strong> and then <strong>Step</strong>.
+          </li>
+          <li>
+            On <code>STORE</code>, follow the virtual address to the MMU and the physical address outward
+            along <code>ADDR</code>. Follow <code>2Bh</code> from the CPU toward memory on
+            <code>DATA</code>.
+          </li>
+          <li>
+            On the first <code>LOAD</code>, compare the address path with the returning data that reaches
+            MDR. A new read of the data block exercises the misses and reads RAM.
+          </li>
+          <li>
+            On the second <code>LOAD</code>, watch the L1D hit and the transfer to DX. At
+            <code>HLT</code>, <code>BX=DX=2Bh</code>. In <strong>Log</strong>, compare the write's
+            <strong>STORE</strong> row with the reads' <strong>WRITEBACK</strong> rows.
+          </li>
+        </ol>
+        <pre><code class="language-asm">MOV AX, 0x2B
+STORE [0x025], AX
+LOAD BX, [0x025]
+LOAD DX, [0x025]
+HLT
+</code></pre>
+        <h3>Inspect and edit RAM</h3>
+        <ol>
+          <li>
+            Pause execution. In <strong>Virtual memory</strong>, select a present page in the page table
+            and read its frame number.
+          </li>
+          <li>
+            Open <strong>Physical RAM</strong>, choose that frame, and locate the byte by offset. The
+            inspector shows its physical and mapped virtual address and the equivalents in hexadecimal,
+            decimal, and binary.
+          </li>
+          <li>
+            For hexadecimal editing, type a byte such as <code>2B</code> in the selected frame's byte
+            grid. The editor accepts one or two hexadecimal digits. Formulas and invalid entries are
+            reverted. Check the byte in RAM and the page's <strong>Dirty</strong> flag. Select a present
+            ordinary frame for editing. F7 is reserved for I/O.
+          </li>
+        </ol>
+        <p>
+          <img
+            alt="Direct Excel capture of Physical RAM, the byte editor and edit validation"
+            src="img/manual-memory.png"
+          />
+        </p>
+        <details>
+          <summary>HEX / DEC / BIN selector and red MISS</summary>
+          <p>
+            Workbooks that include
+            <a href="https://github.com/Adriana-HS/byte-bakers-simulator/pull/149">A-08 (PR #149)</a>
+            have a <strong>Bytes</strong> selector that changes the representation in RAM, swap, and
+            cache and the accepted format in the RAM editor. The same byte is displayed as
+            <code>2Bh</code>, <code>43</code>, or <code>00101011</code>. Enter <code>2B</code>,
+            <code>43</code>, or <code>00101011</code> in the corresponding mode. Addresses and offsets
+            remain in hexadecimal. A rejected edit keeps the stored byte and displays a message. A cache
+            <strong>MISS</strong> is labeled in red.
+          </p>
+          <p>
+            <img
+              alt="Direct capture of the RAM editor and the HEX, DEC, and BIN selectors in A-08"
+              src="img/manual-memory-formats.jpg"
+            />
+          </p>
+        </details>
+        <h3>Log and ISA</h3>
+        <p>
+          <strong>Log</strong> shows the chronological phase, microstep, and transfer. In the screenshot,
+          step 16 shows the <strong>STORE</strong> and steps 25 and 34 show <strong>WRITEBACK</strong> to
+          BX and DX. The <strong>FAULT</strong> at step 16 is the serviced page fault on the first access
+          to P1. The following rows and <strong>HALT</strong> show that execution continued.
+        </p>
+        <p>
+          <img
+            alt="Direct Excel capture of the Log with STORE and WRITEBACK rows"
+            src="img/manual-log.jpg"
+          />
+        </p>
+        <p>
+          <strong>ISA</strong> lists the encoding, signals, and meanings used by the current workbook.
+          Pause execution and select <strong>FORCE COLLISION</strong> in ISA to show two emitters
+          competing for a bus.
+        </p>
+        <p><img alt="Direct capture of the ISA reference in Excel" src="img/manual-isa.jpg" /></p>
+        <h2 id="s14">14. Methodology</h2>
+        <p>
+          Each code or documentation issue has a <code>feature/&lt;person&gt;/&lt;topic&gt;</code> branch
+          and a PR into <code>develop</code>. The team integrates changes with
+          <strong>Create a merge commit</strong>. Releases go from
+          <code>release/&lt;version&gt;</code> to <code>main</code>. <code>v1.0.0</code> identifies the
+          second midterm release.
+        </p>
+        <p>
+          The <a href="https://github.com/users/Adriana-HS/projects/4">team Kanban</a> follows
+          <strong>Backlog → To Do → In Progress → In Review → Done</strong>. Move an item to
+          <strong>In Review</strong> once its PR is linked. Versioned changes reach
+          <strong>Done</strong> after integration. Karen reviews Adriana's changes, Misael reviews
+          Karen's, and Adriana reviews Misael's.
+        </p>
+        <h2 id="s15">15. Repository layout</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Path</th>
+                <th>Contents</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a href="https://github.com/Adriana-HS/byte-bakers-simulator/tree/main/src/"
+                    ><code>src/</code></a
+                  >
+                </td>
+                <td>Simulator VBA modules and classes.</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="https://github.com/Adriana-HS/byte-bakers-simulator/tree/main/excel/"
+                    ><code>excel/</code></a
+                  >
+                </td>
+                <td><code>ByteBakers.xlsm</code> workbook.</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="https://github.com/Adriana-HS/byte-bakers-simulator/tree/main/programs/"
+                    ><code>programs/</code></a
+                  >
+                </td>
+                <td>Catalog ASM programs.</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/docs/ISA.md"
+                    ><code>docs/ISA.md</code></a
+                  >
+                </td>
+                <td>Instruction and encoding reference.</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="https://github.com/Adriana-HS/byte-bakers-simulator/tree/main/docs/img/"
+                    ><code>docs/img/</code></a
+                  >
+                </td>
+                <td>Direct Excel screenshots used in this guide.</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="https://github.com/Adriana-HS/byte-bakers-simulator/tree/main/docs/slides/"
+                    ><code>docs/slides/</code></a
+                  >
+                </td>
+                <td>Defense slides. Open <code>index.html</code> from the downloaded repository.</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="bell-en.html"><code>cuantica/</code></a>
+                </td>
+                <td>Qiskit demonstration and results from the quantum computing exercise.</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="https://github.com/Adriana-HS/byte-bakers-simulator/tree/main/.github/"
+                    ><code>.github/</code></a
+                  >
+                </td>
+                <td>Issue and pull request templates.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h2 id="s16">16. Contributing</h2>
+        <ol>
+          <li>
+            Run <code>git fetch origin</code> and branch from <code>origin/develop</code> with
+            <code>git switch -c feature/&lt;person&gt;/&lt;module&gt;-&lt;topic&gt; origin/develop</code
+            >.
+          </li>
+          <li>
+            For VBA changes, import the modules, compile the project in Excel, and test the issue's case.
+            Run <code>ExportModules</code> to write the tested modules back to <code>src/</code>, then
+            review the diff before staging.
+          </li>
+          <li>
+            Stage only the files for the issue. Use <code>type(scope): summary (#issue)</code>. The team
+            integrates features through PRs and saves the canonical workbook separately for a release.
+          </li>
+          <li>
+            Open a PR into <code>develop</code> with the
+            <a
+              href="https://github.com/Adriana-HS/byte-bakers-simulator/blob/main/.github/pull_request_template.md"
+              >GitHub template</a
+            >. Include test steps, evidence, <code>Issue: #NN</code>, and <code>Closes #NN</code>. Link
+            the issue in <strong>Development</strong> and request the appropriate reviewer.
+          </li>
+        </ol>
+        <p><a href="#top">↑ Top</a></p>
+      </article>
+    </main>
+    <script>
+      const sw = document.getElementById("language");
+      sw.onclick = () => {
+        sw.hash = location.hash;
+      };
+    </script>
+  </body>
+</html>

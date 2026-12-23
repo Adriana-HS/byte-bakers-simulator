@@ -3,6 +3,7 @@
 import argparse
 import json
 from importlib.metadata import version
+from math import comb
 from pathlib import Path
 from platform import python_version
 
@@ -30,6 +31,25 @@ def build_bell_circuit() -> QuantumCircuit:
     return circuit
 
 
+def balance_p_value(zeros: int) -> float:
+    """Two-sided exact binomial tail for the symmetric, fixed 1024-shot experiment."""
+    if not 0 <= zeros <= SHOTS:
+        raise ValueError("Count outside the experiment size")
+    tail = min(zeros, SHOTS - zeros)
+    mass = sum(comb(SHOTS, k) for k in range(tail + 1))
+    return min(1.0, (2 * mass) / (1 << SHOTS))
+
+
+def validate(counts: dict[str, int]) -> None:
+    if (set(counts) != set(OUTCOMES) or sum(counts.values()) != SHOTS
+            or any(type(n) is not int or n < 0 for n in counts.values())):
+        raise RuntimeError(f"Expected {SHOTS} two-bit outcomes, got {counts}.")
+    if counts["01"] or counts["10"]:
+        raise RuntimeError(f"The ideal Bell pair produced unequal bits: {counts}.")
+    if balance_p_value(counts["00"]) < 0.001:
+        raise RuntimeError(f"Unexpected imbalance under ideal sampling: {counts}.")
+
+
 def simulate(circuit: QuantumCircuit) -> dict[str, int]:
     """Return all four outcomes and check the expected ideal distribution."""
     simulator = AerSimulator(method="statevector", max_parallel_threads=1)
@@ -38,12 +58,9 @@ def simulate(circuit: QuantumCircuit) -> dict[str, int]:
     measured = result.get_counts()
     counts = {outcome: measured.get(outcome, 0) for outcome in OUTCOMES}
 
-    if sum(measured.values()) != SHOTS or sum(counts.values()) != SHOTS:
-        raise RuntimeError(f"Expected {SHOTS} two-bit outcomes, got {measured}.")
-    if counts["01"] or counts["10"]:
-        raise RuntimeError(f"The ideal Bell pair produced unequal bits: {counts}.")
-    if abs(counts["00"] / SHOTS - 0.5) > 0.10:
-        raise RuntimeError(f"The Bell outcomes are not approximately balanced: {counts}.")
+    if set(measured) - set(OUTCOMES):
+        raise RuntimeError(f"Unexpected output keys: {measured}")
+    validate(counts)
     return counts
 
 
@@ -94,6 +111,7 @@ def main() -> None:
     print(f"AerSimulator | shots: {SHOTS} | seed: {SEED}")
     for outcome, count in counts.items():
         print(f"{outcome}: {count:4d} ({count / SHOTS:6.2%})")
+    print(f"Exact two-sided balance test: p={balance_p_value(counts['00']):.5f}")
     print(f"Saved circuit, histogram and results to {args.output_dir.resolve()}")
 
 
