@@ -74,10 +74,10 @@ def check_view(page, width, en, shots):
     page.locator("#bell").click()
     assert page.locator("#basis").input_value() == "X" and page.locator("#loss").input_value() == "100"
     page.goto(Path(f"docs/bell{suffix}.html").resolve().as_uri() + "#theory")
-    assert page.locator("details[open]#theory").count() == 1
+    page.locator("details[open]#theory").wait_for(state="attached")
     for topic in ["hardware", "protocol", "architecture"]:
         page.locator(f'article a[href="#{topic}"]').click()
-        assert page.locator(f"details[open]#{topic}").count() == 1
+        page.locator(f"details[open]#{topic}").wait_for(state="attached")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     print(lang, width, "OK", flush=True)
 

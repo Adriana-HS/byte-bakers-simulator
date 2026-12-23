@@ -88,6 +88,15 @@ def check(page, url, shots, lang, width):
             page.wait_for_timeout(300)
             page.screenshot(path=str(shots / "bell-es.png"))
         assert page.locator("article h2").count() >= (16 if prefix=="manual" else 9)
+        if prefix == "manual":
+            assert page.locator('article h2[id^="s"]').count() == 16
+            assert page.locator('article h3').count() == 4
+            assert page.locator('#carry + p img').evaluate("img => img.naturalWidth > 0")
+            example = page.locator('#carry ~ pre').first.inner_text().strip()
+            assert example == "MOV AX, 0xFF\nADD AX, 1\nHLT"
+            assert page.locator('a[href*="/issues/137"]').count() == 0
+            assert "excel/ByteBakers.xlsm" in page.locator("article").inner_text()
+            assert "img/manual-ByteBakers" not in page.locator("article").inner_text()
         if prefix == "bell":
             assert "10–15 mK" in page.locator("article").inner_text()
     print(lang, width, "OK", flush=True)

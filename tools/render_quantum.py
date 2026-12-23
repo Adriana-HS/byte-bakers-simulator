@@ -1,6 +1,6 @@
 """Render the two lab pages from the reviewed guides with markdown-it-py.
 
-Run from the repository root. Before #158 merges, pass its branch as --ref.
+Run from the repository root. Use --ref to read the guides from another revision.
 """
 import argparse
 import html
