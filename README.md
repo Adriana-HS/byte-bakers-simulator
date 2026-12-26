@@ -1,10 +1,30 @@
 # Byte Bakers — Simulador Avanzado de Computadora
 
 <p align="center">
-  <img src="docs/logo/logo-horizontal.png" alt="Byte Bakers" width="520"/>
+  <img src="docs/logo/logo-horizontal.png" alt="Byte Bakers" width="340"/>
 </p>
 
-> 🇬🇧 [English version](README_EN.md)
+**Español** · [English](README_EN.md)
+
+[Portal](https://adriana-hs.github.io/byte-bakers-simulator/) · [Descargar Excel](https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm) · [Videos](https://adriana-hs.github.io/byte-bakers-simulator/#capsulas) · [Laboratorio cuántico con Qiskit](cuantica/README.md)
+
+Explora el [laboratorio cuántico interactivo](https://adriana-hs.github.io/byte-bakers-simulator/lab.html) en el navegador o ejecuta los experimentos de Qiskit en tu equipo. El simulador de Excel conserva el [libro verificado de v2.0.0](https://github.com/Adriana-HS/byte-bakers-simulator/releases/tag/v2.0.0).
+
+## ¿Dónde va el bit que sobra?
+
+![Byte, la mascota de pan, muestra los ocho ceros de AX y las banderas de acarreo y cero activas.](docs/media/byte-carry.svg)
+
+Con el [simulador integrado](#1-descarga-y-ejecución) listo, pega estas tres líneas en **Programs → ASM** y pulsa **Compile & Load**.
+
+```asm
+MOV AX, 0xFF
+ADD AX, 1
+HLT
+```
+
+En **Simulator**, pulsa **Step** hasta completar cada instrucción. Tras `MOV`, AX vale `FFh` (255). Al sumar uno, el resultado necesita nueve bits. AX conserva los ocho inferiores (`00h`), el acarreo activa `CF` y el resultado cero activa `ZF`. Comprueba ambas banderas antes de `HLT`.
+
+**Recorrido por el hardware** · [Arquitectura del CPU](#2-arquitectura-del-cpu) → [Buses del sistema y buffers tri-estado](#5-buses-del-sistema-y-buffers-tri-estado) → [Mapa de memoria](#8-mapa-de-memoria) → [Entrada/Salida: teclado y LCD 8x1](#11-entradasalida-teclado-y-lcd-8x1)
 
 Simulador de una computadora de 8 bits construido en **Excel + VBA**: CPU con 4 registros de propósito general, buses del sistema con **buffers tri-estado** y alta impedancia (High-Z), palabra de control animada, jerarquía de caché **L1I / L1D / L2**, **memoria virtual paginada** de 512 bytes sobre 256 bytes de RAM, y periféricos mapeados en memoria (**teclado** y **pantalla LCD 8x1**).
 
@@ -17,9 +37,9 @@ Simulador de una computadora de 8 bits construido en **Excel + VBA**: CPU con 4 
 
 | Integrante | Rol | Módulos VBA |
 |---|---|---|
-| **Adriana** | CPU, buses del sistema e integración | `modConfig`, `modState`, `modISA`, `modCPU`, `modALU`, `modBus`, `modControlWord`, `modControlUnit`, `modPanelCPU` |
-| **Karen** | Jerarquía de memoria y herramientas del repositorio | `modDevTools`, `modVMem`, `modMMU`, `modMemory`, `modCache`, `modPanelMemory` |
-| **Misael** | Entrada/Salida, software e interfaz | `modUI`, `modDashboard`, `modKeyboard`, `modLCD`, `modIO`, `modAssembler`, `modLoader` |
+| [**Adriana**](src/modControlUnit.bas) | CPU, buses del sistema e integración | `modConfig`, `modState`, `modISA`, `modCPU`, `modALU`, `modBus`, `modControlWord`, `modControlUnit`, `modPanelCPU` |
+| [**Karen**](src/modMMU.bas) | Jerarquía de memoria y herramientas del repositorio | `modDevTools`, `modVMem`, `modMMU`, `modMemory`, `modCache`, `modPanelMemory` |
+| [**Misael**](src/modDashboard.bas) | Entrada/Salida, software e interfaz | `modUI`, `modDashboard`, `modKeyboard`, `modLCD`, `modIO`, `modAssembler`, `modLoader` |
 
 Tablero Kanban: [GitHub Projects](https://github.com/users/Adriana-HS/projects/4)
 
@@ -50,7 +70,7 @@ Tablero Kanban: [GitHub Projects](https://github.com/users/Adriana-HS/projects/4
 
 ## 1. Descarga y ejecución
 
-**Descarga directa.** [Descargar ByteBakers.xlsm desde main](https://github.com/Adriana-HS/byte-bakers-simulator/raw/refs/heads/main/excel/ByteBakers.xlsm). Abre el archivo en **Microsoft Excel de escritorio para Windows** y habilita las macros del libro. Esta descarga sigue el archivo de la rama `main`. La [release v1.0.0](https://github.com/Adriana-HS/byte-bakers-simulator/releases/tag/v1.0.0) conserva la entrega del Parcial 2.
+**Descarga directa.** [Descargar ByteBakers.xlsm desde main](https://raw.githubusercontent.com/Adriana-HS/byte-bakers-simulator/main/excel/ByteBakers.xlsm). Abre el archivo en **Microsoft Excel de escritorio para Windows** y habilita las macros solo si confías en el archivo. Esta descarga sigue el archivo de la rama `main`. La [release v1.0.0](https://github.com/Adriana-HS/byte-bakers-simulator/releases/tag/v1.0.0) conserva la entrega del Parcial 2.
 
 **Simulador integrado y código fuente.** Las capturas y los recorridos de esta guía muestran la interfaz del final. Para trabajar con los módulos en desarrollo, descarga el [proyecto desde develop](https://github.com/Adriana-HS/byte-bakers-simulator/archive/refs/heads/develop.zip) y extrae la carpeta completa, o clona la rama. Conserva `excel/` junto a `src/` y `programs/` para que las herramientas encuentren los módulos y los ejemplos.
 
@@ -61,7 +81,7 @@ Tablero Kanban: [GitHub Projects](https://github.com/users/Adriana-HS/projects/4
 3. Ejecuta `InstallCppEditor` si el libro todavía muestra los botones antiguos de Programs o quieres instalar el editor C++. Esta macro también reconstruye el catálogo actual. `BuildISASheet` actualiza la tabla de consulta de ISA y señales.
 4. En **Programs**, elige **Example - Multiply**, pulsa **Open** y después **Compile & Load**. Ve a **Simulator** y pulsa **Run** o **Step**. Al llegar a `HLT`, `DX` y `M[080h]` contienen `23h`, es decir, 35.
 
-Consulta [Releases](https://github.com/Adriana-HS/byte-bakers-simulator/releases) para descargar una versión etiquetada. El [portal de la entrega](https://github.com/Adriana-HS/byte-bakers-simulator/issues/137) tiene su propio seguimiento.
+Para consultar los cambios de cada versión, abre el [historial](CHANGELOG.md). Consulta [Releases](https://github.com/Adriana-HS/byte-bakers-simulator/releases) para descargar una versión etiquetada.
 
 ## 2. Arquitectura del CPU
 
@@ -320,7 +340,7 @@ Si usas MSYS2 UCRT64, el libro también busca GCC en `%SystemDrive%\msys64\ucrt6
 2. Usa **Step**, **Run**, **Pause** y **Reset**. **Reset** reinicia la máquina y el Log. **Demo** anima la secuencia PC → MAR, memoria → MDR y MDR → IR. **Slow**, **Normal**, **Fast** e **Instant** ajustan la animación. **Instant** conserva las flechas y los valores del recorrido en la vista. **Present** usa el mismo mapa a pantalla completa.
 3. Usa los accesos **Processor**, **Cache lines**, **Physical RAM**, **Virtual memory** e **Input / Output** para saltar dentro de Simulator. **Programs**, **Log** e **ISA** abren sus hojas. Pulsar un componente muestra su detalle en la cabecera.
 
-### Leer, inspeccionar y editar RAM
+### Seguir LOAD, STORE y un acierto de caché
 
 Para observar una lectura fría y otra repetida, pega este programa en **Programs → ASM** y pulsa **Compile & Load**.
 
@@ -333,6 +353,9 @@ HLT
 ```
 
 - En STORE, sigue la dirección virtual hasta la MMU. `ADDR` lleva la dirección física hacia memoria y `DATA` lleva `2Bh` desde MDR. En el primer LOAD, **E2** devuelve el byte en el sentido inverso, hacia MDR, y muestra la recarga ámbar en **Cache lines**. En el segundo LOAD, **L1D** aparece en verde y RAM queda en reposo. Al terminar, `BX` y `DX` contienen `2Bh`.
+
+### Leer, inspeccionar y editar RAM
+
 - En **Virtual memory**, selecciona la etiqueta de una página **Present**, por ejemplo P1. Luego abre **Physical RAM** y localiza su marco. El inspector del byte seleccionado muestra su dirección física y el valor en hex, decimal y binario. En el ejemplo ilustrado, `40h + 05h = 45h`.
 - Con la ejecución pausada, escribe un byte hexadecimal como `2B` en el marco seleccionado. El editor actualiza RAM, marca la página Dirty e invalida las líneas del marco. Una fórmula, un valor inválido, un marco sin selección o F7 quedan protegidos. Los bytes de swap y caché se consultan en sus vistas.
 

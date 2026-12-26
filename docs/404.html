@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>404 · Byte Bakers</title>
+    <script>
+      const dir = "/byte-bakers-simulator/";
+      const base = document.createElement("base");
+      base.href = location.pathname.startsWith(dir) ? dir : location.protocol === "file:" ? "./" : "/";
+      document.head.append(base);
+    </script>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="companion.css" />
+    <script defer src="companion.js"></script>
+    <style>
+      body {
+        text-align: center;
+        background:
+          radial-gradient(#66442722 1px, transparent 1px) 0 0/18px 18px,
+          var(--paper);
+      }
+      header {
+        height: auto;
+      }
+      main {
+        padding: 8vh 5%;
+      }
+      #bb-missing .bb-friend {
+        width: 175px;
+        height: 165px;
+      }
+      main a {
+        margin: 32px auto;
+      }
+      header .wrap a {
+        font-size: 28px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a href="index.html" class="logo">Byte Bakers</a><a href="?lang=en" id="locale">EN</a>
+      </div>
+    </header>
+    <main>
+      <div id="bb-missing"></div>
+      <small>ERROR 404</small>
+      <h1>Se nos pasó de cocción<br />este byte.</h1>
+      <p>Esta página no está en el menú.</p>
+      <a href="index.html" class="button">Volver al inicio →</a>
+    </main>
+    <script>
+      if (
+        new URLSearchParams(location.search).get("lang") === "en" ||
+        (!location.search && navigator.language.startsWith("en"))
+      ) {
+        document.documentElement.lang = "en";
+        const swap = document.getElementById("locale");
+        swap.href = location.pathname + "?lang=es";
+        swap.textContent = "ES";
+        document.querySelector("h1").textContent = "We overbaked this byte.";
+        document.querySelector("p").textContent = "This page is off the menu.";
+        document.querySelector("main a").textContent = "Back home →";
+        document.querySelectorAll("a:not(#locale)").forEach((a) => (a.href = "index-en.html"));
+      } else document.getElementById("locale").href = location.pathname + "?lang=en";
+    </script>
+  </body>
+</html>

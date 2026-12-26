@@ -1,0 +1,691 @@
+/* Byte lives in the layout. Only a deliberate tap opens a floating hint. */
+.bb-friend {
+  --bread: #ffe6a8;
+  --crumb: #ffbf60;
+  --crust: #ff802c;
+  --rim: #df4a19;
+  --shine: #fffad6;
+  --effect: #ed591e;
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  flex: 0 0 auto;
+  isolation: isolate;
+  width: 82px;
+  height: 76px;
+  position: relative;
+  color: #192432;
+  border: 0;
+  background: none;
+  padding: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.bb-friend:focus-visible,
+.bb-restore:focus-visible {
+  outline: 3px solid #459deb;
+  outline-offset: 2px;
+}
+.bb-friend:hover:not(:disabled) {
+  filter: none;
+}
+.bb-art {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+  grid-area: 1/1;
+  pointer-events: none;
+  transform-origin: center 85%;
+}
+.bb-body,
+.bb-face,
+.bb-eyes,
+.bb-arm,
+.bb-hand,
+.bb-left,
+.bb-right,
+.bb-spark,
+.bb-heart,
+.bb-bit,
+.bb-notes,
+.bb-smoke,
+.bb-zzz {
+  transform-box: fill-box;
+  transform-origin: 50% 85%;
+}
+.bb-eyes {
+  transform-origin: center;
+}
+.bb-arm {
+  transform-origin: 90% 85%;
+}
+.bb-hand {
+  transform-origin: 10% 80%;
+}
+.bb-left,
+.bb-right {
+  transform-origin: 50% 0;
+}
+.bb-happy,
+.bb-closed,
+.bb-oh,
+.bb-hat,
+.bb-cans,
+.bb-notes,
+.bb-crown,
+.bb-book,
+.bb-specs,
+.bb-smoke,
+.bb-spark,
+.bb-zzz,
+.bb-heart,
+.bb-bit,
+.bb-puzzle {
+  display: none;
+}
+.bb-heading,
+.bb-caption,
+.bb-challenge,
+.bb-chapter {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+.bb-heading h2,
+.bb-chapter h2 {
+  min-width: 0;
+}
+.bb-caption {
+  padding: 0 12px;
+  justify-content: center;
+  max-width: 755px;
+  margin: auto;
+}
+.bb-caption #caption {
+  text-align: left;
+  min-height: 0;
+}
+.bb-challenge {
+  justify-content: space-between;
+  margin-top: -12px;
+}
+.bb-caption .bb-friend,
+.bb-challenge .bb-friend,
+.bb-chapter .bb-friend {
+  width: 74px;
+  height: 68px;
+}
+.bb-chapter {
+  margin-top: 45px;
+  justify-content: space-between;
+}
+.bb-chapter h2 {
+  margin: 0;
+  scroll-margin-top: 42px;
+}
+.bb-chapter + * {
+  margin-top: 16px;
+}
+.bb-heading .bb-friend {
+  width: 93px;
+  height: 84px;
+}
+.under {
+  gap: 16px;
+  margin-top: 21px;
+  min-height: 80px;
+}
+.under #note {
+  position: relative;
+  padding: 11px 15px;
+  flex: 1;
+  border: 1.5px solid var(--ink);
+  border-radius: 10px;
+  background: #fffdf5;
+  box-shadow: 0 3px 0 #ddd0b8;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.under #note:before {
+  content: "";
+  position: absolute;
+  border-left: 1.5px solid var(--ink);
+  border-bottom: 1.5px solid var(--ink);
+  background: #fffdf5;
+  top: calc(50% - 6px);
+  width: 11px;
+  height: 11px;
+  transform: rotate(45deg);
+  left: -6px;
+}
+#pairView > .bar:first-child {
+  justify-content: flex-start;
+}
+#pairView .row {
+  margin-left: auto;
+}
+#pairView .bb-friend {
+  width: 64px;
+  height: 58px;
+  margin-block: -5px;
+  --effect: #ffac63;
+}
+.playList > .bb-friend {
+  float: right;
+  margin: -18px 0 4px 14px;
+  padding: 0;
+  width: 68px;
+  height: 64px;
+  display: grid;
+  border: 0;
+}
+.playList > .bb-friend + button {
+  clear: both;
+}
+.playList:has(.bb-friend)::before {
+  content: "BYTE FM";
+  float: left;
+  font: 30px Pixel;
+  margin: 3px 0 8px;
+}
+.bb-friend[data-style="quantum"] {
+  width: 123px;
+}
+.bb-double {
+  display: grid;
+  isolation: isolate;
+  width: 71%;
+}
+.bb-double .bb-art:first-child {
+  opacity: 0.57;
+  transform: translateX(-22%) rotate(-8deg);
+}
+.bb-double .bb-art:last-child {
+  opacity: 0.88;
+  transform: translateX(22%) rotate(7deg);
+}
+.quantum .bb-friend,
+.school .bb-friend {
+  --effect: #ffbd58;
+}
+.bb-friend[data-style="chef"] .bb-hat,
+.bb-friend[data-style="reader"] :is(.bb-specs, .bb-book),
+.bb-friend[data-style="music"] .bb-cans,
+[data-pose="listening"] .bb-notes,
+[data-pose="think"] .bb-puzzle,
+[data-pose="carry"] .bb-bit,
+[data-pose="win"] .bb-spark,
+[data-pose="oops"] .bb-oh,
+[data-pose="point"] .bb-spark,
+[data-pose="toast"] :is(.bb-smoke, .bb-oh),
+[data-style="burnt"] :is(.bb-smoke, .bb-oh) {
+  display: inline;
+}
+[data-pose="oops"] .bb-smile,
+[data-pose="toast"] .bb-smile,
+[data-style="burnt"] .bb-smile {
+  display: none;
+}
+[data-pose="point"] .bb-arm,
+[data-style="point"] .bb-arm {
+  transform: translate(0, -3px) rotate(18deg);
+}
+[data-pose="pulse"] .bb-legs {
+  fill: var(--pin);
+}
+[data-pose="pulse"][data-tick="0"] .bb-left,
+[data-pose="pulse"][data-tick="1"] .bb-right {
+  transform: translateY(-2px);
+}
+[data-pose="think"] .bb-face {
+  transform: translate(1px, -1px);
+}
+.bb-gold .bb-friend {
+  --rim: #d48613;
+  --crust: #ffca27;
+  --crumb: #ffdd60;
+  --bread: #fff299;
+  --shine: #fffef1;
+  --effect: #ec9914;
+}
+.bb-gold
+  .bb-friend:not([data-style="chef"], [data-style="music"], [data-style="burnt"], [data-pose="toast"])
+  .bb-crown {
+  display: inline;
+}
+.bb-gold .bb-friend[data-style="chef"] .bb-hat path:nth-child(2) {
+  fill: gold;
+}
+.bb-friend:is([data-pose="toast"], [data-style="burnt"]) {
+  --rim: #6b2b18;
+  --crust: #a3461c;
+  --crumb: #df793a;
+  --bread: #efad65;
+  --shine: #ffd677;
+}
+.bb-medal {
+  margin-top: 6px;
+  text-align: center;
+  padding: 9px;
+  border-radius: 6px;
+  background: #ffe18a;
+  border: 1px solid #b67a11;
+  font: bold 14px Space;
+  color: #693709;
+}
+.bb-friend:is([data-pose="win"], [data-pose="carry"], [data-reaction], [data-pose="listening"])
+  .bb-happy {
+  display: inline;
+}
+.bb-friend:is([data-pose="win"], [data-pose="carry"], [data-reaction], [data-pose="listening"])
+  :is(.bb-eyes, .bb-smile, .bb-oh) {
+  display: none;
+}
+.bb-friend[data-reaction] :is(.bb-puzzle, .bb-smoke, .bb-notes, .bb-bit) {
+  display: none;
+}
+[data-reaction="love"] .bb-heart,
+[data-reaction="spark"] .bb-spark {
+  display: inline;
+}
+.bb-asleep
+  .bb-friend:not([data-pose="listening"], [data-pose="pulse"])
+  :is(.bb-happy, .bb-eyes, .bb-oh, .bb-smile, .bb-bit, .bb-spark, .bb-puzzle, .bb-notes, .bb-smoke) {
+  display: none;
+}
+.bb-asleep .bb-friend:not([data-pose="listening"], [data-pose="pulse"]) :is(.bb-closed, .bb-zzz) {
+  display: inline;
+}
+.bb-asleep .bb-friend:not([data-pose="listening"], [data-pose="pulse"]) .bb-body {
+  transform: translateY(2px) rotate(-5deg);
+}
+.bb-off .bb-friend,
+.bb-off .bb-medal,
+.bb-off .playList::before {
+  display: none !important;
+}
+.bb-off .under #note {
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+  border: 0;
+}
+.bb-off .under #note:before {
+  display: none;
+}
+.bb-restore {
+  color: inherit;
+  background: var(--paper);
+  font-size: 14px;
+  display: block;
+  border: 1px solid var(--line);
+  margin: 0 4.5% 8px auto;
+  border-radius: 6px;
+  padding: 6px 12px;
+}
+.bb-restore[hidden],
+#bb-color[hidden] {
+  display: none;
+}
+#byte-pop {
+  position: fixed;
+  inset: auto;
+  width: min(316px, calc(100vw - 24px));
+  max-height: calc(100dvh - 28px);
+  margin: 0;
+  overflow: auto;
+  background: #fff9eb;
+  color: #192432;
+  border: 2px solid #192432;
+  box-shadow:
+    3px 5px #192432,
+    0 12px 34px #0b182235;
+  border-radius: 14px;
+  padding: 15px 18px;
+  font:
+    16px/1.42 Space,
+    sans-serif;
+}
+#byte-pop::backdrop {
+  background: transparent;
+}
+.bb-line,
+.bb-prefs label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bb-line {
+  justify-content: space-between;
+}
+.bb-line strong {
+  font: 32px/1 Pixel;
+}
+.bb-close {
+  font: 24px/1 Space;
+  width: 34px;
+  height: 34px;
+  background: #f3e5ce;
+  border-radius: 8px;
+}
+.bb-tip {
+  margin: 10px 0 13px;
+}
+.bb-prefs {
+  border-top: 1px solid #dacdb6;
+  padding-top: 8px;
+  font-size: 14px;
+}
+.bb-prefs label {
+  cursor: pointer;
+  min-height: 33px;
+}
+.bb-prefs input {
+  accent-color: #bd4514;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+}
+.bb-hide {
+  color: #97370d;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 8px 0;
+}
+@media (min-width: 801px) {
+  .classbar {
+    margin-bottom: 19px;
+  }
+}
+@media (max-width: 800px) {
+  .bb-friend,
+  .bb-heading .bb-friend {
+    width: 68px;
+    height: 63px;
+  }
+  .bb-caption .bb-friend,
+  .bb-challenge .bb-friend,
+  .bb-chapter .bb-friend {
+    width: 58px;
+    height: 54px;
+  }
+  .bb-heading,
+  .bb-caption,
+  .bb-challenge,
+  .bb-chapter {
+    gap: 10px;
+  }
+  .bb-caption {
+    padding: 0;
+  }
+  .bb-friend[data-style="quantum"] {
+    width: 89px;
+  }
+  .under {
+    margin-top: 15px;
+    min-height: 68px;
+    gap: 12px;
+  }
+  .under #note {
+    font-size: 14px;
+    padding: 9px 11px;
+  }
+  #pairView > .bar:first-child {
+    gap: 8px;
+  }
+  #pairView .bb-friend {
+    width: 50px;
+    height: 48px;
+  }
+  .bb-heading h2 {
+    font-size: clamp(36px, 9.6vw, 48px);
+  }
+  .bb-challenge {
+    margin-top: 0;
+  }
+  .bb-chapter {
+    margin-top: 25px;
+  }
+  .bb-chapter h2 {
+    margin: 0;
+  }
+}
+@media (max-width: 480px) {
+  .bb-heading h2 {
+    font-size: clamp(33px, 9.6vw, 43px);
+  }
+  .bb-heading .bb-friend {
+    width: 58px;
+  }
+  .bb-heading .bb-friend[data-style="quantum"] {
+    width: 72px;
+  }
+  #pairTitle {
+    font-size: 16px;
+  }
+  .under .bb-friend {
+    width: 58px;
+  }
+  .under #note {
+    font-size: 13px;
+  }
+  .bb-caption #caption {
+    font-size: 14px;
+  }
+  .playList > .bb-friend {
+    margin-top: -5px;
+    height: 56px;
+    width: 58px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.bb-calm) .bb-visible .bb-body {
+    animation: bb-breathe 3.5s ease-in-out infinite;
+  }
+  html:not(.bb-calm) .bb-visible .bb-eyes {
+    animation: bb-blink 4.5s steps(1) infinite;
+  }
+  html:not(.bb-calm) .bb-visible .bb-double .bb-art:first-child {
+    animation: bb-split 3.6s ease-in-out infinite alternate;
+  }
+  html:not(.bb-calm) .bb-visible .bb-double .bb-art:last-child {
+    animation: bb-split2 3.6s ease-in-out infinite alternate;
+  }
+  html:not(.bb-calm) .bb-visible :is(.bb-notes, .bb-smoke, .bb-zzz) {
+    animation: bb-rise 1.65s steps(6) infinite;
+  }
+  html:not(.bb-calm) .bb-visible .bb-spark {
+    animation: bb-glint 1.25s ease-in-out 3;
+  }
+  html:not(.bb-calm) .bb-visible :is(.bb-heart, .bb-bit) {
+    animation: bb-pop 0.45s ease-out both;
+  }
+  html:not(.bb-calm)
+    .bb-visible:is([data-style="chef"], [data-pose="hello"], [data-reaction="wave"], :hover)
+    .bb-arm {
+    animation: bb-wave 0.42s ease-in-out 4 alternate;
+  }
+  html:not(.bb-calm) .bb-visible[data-style="point"] .bb-arm {
+    animation: bb-indicate 0.55s ease-in-out 4 alternate;
+  }
+  html:not(.bb-calm) .bb-visible[data-pose="listening"] .bb-body {
+    animation: bb-beat 0.7s ease-in-out infinite alternate;
+  }
+  html:not(.bb-calm) .bb-visible[data-pose="pulse"] .bb-body {
+    animation: bb-beat 0.255s ease-in-out infinite alternate;
+  }
+  html:not(.bb-calm)
+    .bb-visible:is([data-pose="carry"], [data-pose="win"], [data-reaction="hop"])
+    :is(.bb-body, .bb-legs) {
+    animation: bb-jump 0.6s ease-in-out 2;
+  }
+  html:not(.bb-calm) .bb-visible[data-pose="oops"] .bb-body {
+    animation: bb-tilt 0.42s ease-out;
+  }
+  html:not(.bb-calm) .bb-visible[data-reaction="love"] .bb-body {
+    animation: bb-beat 0.4s ease-in-out 3 alternate;
+  }
+  html:not(.bb-calm) .bb-visible[data-pose="hello"] .bb-right {
+    animation: bb-step 0.6s ease-in-out 2;
+  }
+  html:not(.bb-calm) .bb-visible[data-pose="hello"] .bb-left {
+    animation: bb-step 0.6s 0.3s ease-in-out 2;
+  }
+  html.bb-asleep:not(.bb-calm) .bb-visible:not([data-pose="listening"], [data-pose="pulse"]) .bb-body {
+    animation: bb-doze 4s ease-in-out infinite alternate;
+  }
+}
+@keyframes bb-wave {
+  0% {
+    transform: rotate(-32deg);
+  }
+  100% {
+    transform: rotate(25deg);
+  }
+}
+@keyframes bb-indicate {
+  to {
+    transform: translateY(-6px) rotate(5deg);
+  }
+}
+@keyframes bb-blink {
+  0%,
+  97%,
+  100% {
+    transform: none;
+  }
+  98%,
+  99% {
+    transform: scaleY(0.18);
+  }
+}
+@keyframes bb-breathe {
+  50% {
+    transform: translateY(-1.4px);
+  }
+}
+@keyframes bb-doze {
+  from {
+    transform: translateY(2px) rotate(-5deg);
+  }
+  to {
+    transform: translateY(3px) rotate(-8deg);
+  }
+}
+@keyframes bb-beat {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: translateY(-1px) rotate(5deg);
+  }
+}
+@keyframes bb-jump {
+  0%,
+  100% {
+    transform: none;
+  }
+  14%,
+  85% {
+    transform: translateY(2px) scaleY(0.94);
+  }
+  48% {
+    transform: translateY(-7px) rotate(-6deg);
+  }
+}
+@keyframes bb-tilt {
+  20%,
+  60% {
+    transform: rotate(-7deg);
+  }
+  40%,
+  80% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes bb-step {
+  50% {
+    transform: translateY(-3px) rotate(14deg);
+  }
+}
+@keyframes bb-glint {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.88);
+  }
+}
+@keyframes bb-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  35%,
+  75% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+}
+@keyframes bb-pop {
+  0% {
+    transform: scale(0);
+  }
+  68% {
+    transform: scale(1.26);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes bb-split {
+  from {
+    transform: translateX(-12%) rotate(0);
+    opacity: 0.9;
+  }
+  to {
+    transform: translateX(-26%) rotate(-9deg);
+    opacity: 0.5;
+  }
+}
+@keyframes bb-split2 {
+  from {
+    transform: translateX(12%) rotate(0);
+    opacity: 0.5;
+  }
+  to {
+    transform: translateX(26%) rotate(9deg);
+    opacity: 0.9;
+  }
+}
+.bb-legs {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.bb-guide[data-pose="point"] .bb-hand {
+  transform: translateY(-3px);
+}
+.bb-friend[data-place="cpu"]:focus-visible,
+.bb-friend[data-place="cpu"]:hover {
+  background: #ffdfad85;
+}
+.bb-friend[data-place="cpu"] {
+  cursor: help;
+}
+.bb-friend[data-place="cpu"] .bb-bit {
+  transform-origin: left bottom;
+}
+html.bb-calm *,
+html.bb-calm {
+  scroll-behavior: auto;
+}
+@media print {
+  .bb-friend,
+  .bb-restore,
+  #byte-pop {
+    display: none !important;
+  }
+}

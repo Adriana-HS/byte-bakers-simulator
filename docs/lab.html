@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Byte Bakers · Laboratorio cuántico</title>
+    <link rel="icon" href="media/chef.png" />
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="lab.css" />
+    <link rel="stylesheet" href="companion.css" />
+    <script defer src="quantum.js"></script>
+    <script defer src="lab.js"></script>
+    <script defer src="companion.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a href="index.html#cuantica" id="home" class="logo"
+          ><img src="media/chef.png" width="40" alt="" /> Byte Bakers</a
+        >
+        <div class="row">
+          <a id="guide" href="bell.html" data-en="Guide">Guía</a
+          ><a class="outline" id="language" href="?lang=en">English</a>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="heading">
+        <div>
+          <small data-en="SIS-131 / Interactive experiments">SIS-131 / Experimentos interactivos</small>
+          <h1 data-en="Quantum lab">Laboratorio cuántico</h1>
+        </div>
+        <div id="lab-byte"></div>
+      </section>
+      <div class="tabs">
+        <button id="bell" aria-pressed="true" data-en="01 · Bell pair">01 · Par de Bell</button>
+        <button id="bloch" aria-pressed="false" data-en="02 · Bloch sphere">02 · Esfera de Bloch</button>
+      </div>
+      <div class="bench">
+        <section class="work">
+          <div id="pair-controls">
+            <h2 data-en="Will the two bits agree?">¿Coincidirán los dos bits?</h2>
+            <p data-en="Remove CNOT or change the readout basis. Predict which outcomes will appear.">
+              Quitá la CNOT o cambiá la base de lectura. Predecí qué resultados van a aparecer.
+            </p>
+            <div class="wires" aria-hidden="true">
+              <span>q₀</span><b>H</b><i class="control"></i><b class="read">Z</b> <span>q₁</span
+              ><span></span><i class="target"></i><b class="read">Z</b>
+            </div>
+            <div class="setting">
+              <label><input type="checkbox" id="cx" checked /> CNOT</label>
+              <label
+                ><span data-en="Readout">Lectura</span>
+                <select id="basis">
+                  <option>Z</option>
+                  <option>X</option>
+                </select></label
+              >
+            </div>
+            <label class="range"
+              ><span data-en="Phase loss on q₀">Pérdida de fase en q₀</span
+              ><output id="loss-value">0 %</output>
+              <input type="range" id="loss" min="0" max="100" step="5" value="0"
+            /></label>
+          </div>
+          <div id="single-controls" hidden>
+            <h2 data-en="Where does the qubit point?">¿Hacia dónde apunta el qubit?</h2>
+            <div class="spin">
+              <svg viewBox="-124 -115 248 230" role="img" aria-label="Bloch">
+                <defs>
+                  <radialGradient id="shade" cx=".35" cy=".29" r=".8">
+                    <stop stop-color="#27545a" />
+                    <stop offset="1" stop-color="#101c2d" />
+                  </radialGradient>
+                </defs>
+                <circle r="87" fill="url(#shade)" stroke="#a7f6cb" />
+                <g stroke="#83d7c1" fill="none" opacity=".65">
+                  <ellipse rx="87" ry="31" />
+                  <ellipse rx="47" ry="87" transform="rotate(-10)" />
+                  <ellipse rx="72" ry="87" transform="rotate(24)" />
+                </g>
+                <g stroke="#d6ffe4" stroke-dasharray="3 4">
+                  <path d="M0 -93V93 M-89 -18L89 18 M-52 29L52 -29" />
+                </g>
+                <g fill="white" text-anchor="middle" font-size="13">
+                  <text y="-98">|0⟩</text>
+                  <text y="108">|1⟩</text>
+                  <text x="100" y="23">X</text>
+                  <text x="61" y="-32">Y</text>
+                </g>
+                <path id="drop" stroke="#ffbb8a" opacity=".7" fill="none" stroke-dasharray="3 3" />
+                <line id="needle" stroke="#ff8642" stroke-width="4" />
+                <circle r="4" fill="#fff9eb" />
+                <circle id="point" r="7" fill="#ff8642" stroke="#fff9eb" stroke-width="2" />
+              </svg>
+              <div>
+                <label class="range"
+                  >θ <output id="theta-value"></output
+                  ><input id="theta" aria-label="Theta" type="range" max="180" value="0"
+                /></label>
+                <label class="range"
+                  >φ <output id="phi-value"></output
+                  ><input id="phi" aria-label="Phi" type="range" max="360" value="0"
+                /></label>
+                <output id="xyz"></output>
+              </div>
+            </div>
+            <div class="gates">
+              <button data-gate="X">X</button><button data-gate="H">H</button
+              ><button data-gate="S">S</button><button data-gate="T">T</button>
+            </div>
+            <p id="history"></p>
+          </div>
+          <button class="reset" id="reset" data-en="↺ Reset experiment">↺ Reiniciar experimento</button>
+        </section>
+        <section class="monitor">
+          <div class="topline">
+            <strong data-en="READOUT">LECTURA</strong><span id="basis-now"></span>
+          </div>
+          <div class="bars" id="bars"></div>
+          <div class="legend">
+            <span data-en="Theory">Teoría</span><span data-en="Sample">Muestra</span>
+          </div>
+          <div class="run">
+            <label
+              ><span data-en="Shots">Mediciones</span>
+              <select id="shots">
+                <option>10</option>
+                <option>100</option>
+                <option selected>1024</option>
+                <option>10000</option>
+              </select></label
+            >
+            <button id="measure" data-en="Measure →">Medir →</button>
+          </div>
+          <p id="summary" role="status"></p>
+          <button hidden id="download" data-en="Download sample · JSON ↓">
+            Descargar muestra · JSON ↓
+          </button>
+        </section>
+      </div>
+      <div class="note"><strong data-en="Try this">Probá esto</strong><span id="tip"></span></div>
+      <div class="source">
+        <p
+          data-en="This browser model draws a fresh sample from the predicted probabilities. Phase loss models dephasing only. Each shot prepares the same initial state again."
+        >
+          Este modelo del navegador genera una muestra nueva a partir de las probabilidades teóricas. La
+          pérdida de fase solo modela el desfasamiento. Cada medición vuelve a preparar el estado
+          inicial.
+        </p>
+        <a href="bell.html#intro2" id="archive" data-en="Original Qiskit run ↗"
+          >Corrida original de Qiskit ↗</a
+        >
+      </div>
+    </main>
+  </body>
+</html>
